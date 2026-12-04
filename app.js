@@ -45,6 +45,14 @@ export function sound(name) {
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     if (name === 'pick') { const t = actx.currentTime; blip(t, 380, .09, 'sine', .14, 820); blip(t + .02, 1600, .05, 'sine', .05); return; } // coger una pelota
+    if (name === 'card' || name === 'cards') { // carta que se desliza y se posa
+      const t = actx.currentTime, n = name === 'cards' ? 3 : 1;
+      for (let j = 0; j < n; j++) { const len = .085, b = actx.createBuffer(1, actx.sampleRate * len | 0, actx.sampleRate), d = b.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.6);
+        const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain(); src.buffer = b; f.type = 'bandpass'; f.frequency.value = 1900 + Math.random() * 900; f.Q.value = .9; g.gain.value = .55;
+        src.connect(f).connect(g).connect(actx.destination); src.start(t + j * .06); blip(t + j * .06 + .06, 210, .035, 'sine', .07); }
+      return;
+    }
     if (name === 'click') { const t = actx.currentTime; blip(t, 2400, .025, 'square', .05); blip(t, 700, .06, 'triangle', .16, 420); return; } // letra encajada
     if (name === 'tilin' || name === 'tilin2') { const t = actx.currentTime, h = name === 'tilin2' ? 1.26 : 1; [[1568, 0, .5, .11], [2093, .07, .6, .09], [3136, .07, .35, .035], [4186, .12, .3, .025]].forEach(([f, d, l, v]) => blip(t + d, f * h, l, 'sine', v)); if (name === 'tilin2') blip(t + .16, 2637 * h, .55, 'sine', .07); return; } // tilín de caramelos
     if (name === 'fall') { const t = actx.currentTime; [2100, 1750, 1500, 1320].forEach((f, i) => blip(t + i * .055, f, .07, 'sine', .07 - i * .012)); blip(t + .24, 140, .16, 'sine', .3, 70); blip(t + .24, 900, .06, 'triangle', .06); return; } // cae por el tubo de cristal
@@ -180,7 +188,7 @@ const state = { me: null, custom: ls.get('iqme.custom', null) || { ...DEF_CUSTOM
 setSkin(state.skin);
 
 /* ---------- JUEGOS ---------- */
-const VERSION = 'V4'; // versión de la app: se ve en el inicio
+const VERSION = 'V5'; // versión de la app: se ve en el inicio
 const GAMES = [
   { id: 'park', short: 'Saca el coche rojo', name: 'Atasco', sub: 'Saca tu coche rojo del parking', tag: 'Pensar', c: '#2ec4b6', mod: './park.js' },
   { id: 'c4', short: 'Máquina, móvil u online', name: '4 en raya', sub: 'Contra la máquina, en el móvil o online', tag: 'Divertirse', c: '#2a5bd7', mod: './c4.js' },
@@ -197,6 +205,16 @@ const GAMES = [
   { id: 'crucigrama', short: 'Arrastra las letras', name: 'Crucigrama', sub: 'Tres niveles, contra el reloj', tag: 'Memorizar', c: '#1d5f63', mod: './crucigrama.js' },
   { id: 'reflex', short: '¿Cuántos milisegundos?', name: 'Reflejos', sub: '¿Cuántos milisegundos tardas hoy?', tag: 'Evaluar', c: '#e63946', mod: './reflex.js' },
 ];
+
+
+/* ---------- LOGO DE INICIO: un toque lo gira (sale el correo), dos toques lo agranda ---------- */
+(() => { const L = document.getElementById('lgo'); if (!L) return; let t = 0;
+  L.addEventListener('click', e => {
+    const mail = e.target.closest('.lm') && L.classList.contains('fl'); e.preventDefault(); // el correo solo se abre cuando se ve
+    if (t) { clearTimeout(t); t = 0; L.classList.toggle('big'); sound('pop'); return; }
+    t = setTimeout(() => { t = 0; if (mail) { location.href = 'mailto:' + ADMIN.email + '?subject=IQMe'; return; } L.classList.toggle('fl'); sound('slide'); }, 260);
+  });
+})();
 
 /* ---------- DICHOS ---------- */
 const SAYINGS = ['Pensar también es una fiesta.', 'La risa es el gimnasio del alma.', 'Un cerebro curioso nunca se aburre.', 'No hay atasco que dure cien años.', 'Al mal tiempo, buena partida.', 'La memoria se entrena como las piernas: un poquito cada día.', 'Equivocarse es la forma que tiene el cerebro de aprender.', 'Sonríe: tu cabeza funciona mejor de buen humor.', 'La paciencia es el superpoder de quien gana a la Oca.', 'El cerebro no tiene edad, tiene ganas.', 'Juega, ríe y repite.', 'Mente despierta, corazón contento.', 'Quien tiene curiosidad, tiene un tesoro.', 'Hoy es un buen día para ganarle a una máquina.', 'Más vale una partida con amigos que mil victorias a solas.', 'Cada día es una ficha nueva.', 'Lo importante no es ganar… pero ganar a IQMe sienta de maravilla.', 'Una sonrisa al día mantiene al psicólogo en la lejanía.', 'Las neuronas también quieren salir de fiesta.', 'Despacito y con buena cabeza, que hay prisa.', 'El mejor juego es el que se juega con quien quieres.', 'A cerebro despierto, no le ganan ni los dados.'];

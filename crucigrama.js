@@ -54,9 +54,9 @@ function generar(tier) {
 }
 
 export const HELP = { title: 'Crucigrama', steps: [
-  { t: 'Lee las pistas', d: 'Toca una casilla y arriba verás la pista de su palabra. Tocando dos veces seguidas te la enseña en grande (y cambia entre horizontal y vertical).', pic: 'icono-crucigrama.webp' },
+  { t: 'Lee las pistas', d: 'Toca cualquier casilla y te sale la pista de su palabra. Si la casilla está en dos palabras, tócala dos veces seguidas para cambiar entre la horizontal y la vertical.', pic: 'icono-crucigrama.webp' },
   { t: 'Arrastra la letra', d: 'Coge una letra de abajo y llévala a su casilla. Si es la buena, hace «clic» y se queda encajada. Si no, vuelve a su sitio.', img: `<svg viewBox="0 0 220 130"><rect x="20" y="30" width="180" height="60" rx="12" fill="${PET}"/>${[0, 1, 2, 3].map(i => `<rect x="${34 + i * 40}" y="42" width="34" height="34" rx="6" fill="#fbf4e4"/>`).join('')}<text x="51" y="68" text-anchor="middle" font-size="22" font-weight="800" fill="${PET}">S</text><text x="91" y="68" text-anchor="middle" font-size="22" font-weight="800" fill="${PET}">O</text><rect x="150" y="92" width="34" height="34" rx="6" fill="#fbf4e4" stroke="${OCRE}" stroke-width="3"/><text x="167" y="117" text-anchor="middle" font-size="22" font-weight="800" fill="${PET}">L</text><path d="M160 92q-10-16-24-16" fill="none" stroke="${OCRE}" stroke-width="3" stroke-dasharray="5 4"/></svg>` },
-  { t: 'También tocando', d: 'Si lo prefieres: toca una casilla y después la letra. El botón 💡 te regala una letra si te atascas.', img: `<svg viewBox="0 0 220 130"><text x="110" y="78" text-anchor="middle" font-size="40">⏱ 💡 🏆</text></svg>` },
+  { t: 'También tocando', d: 'Si lo prefieres: toca una casilla y después la letra. El botón 💡 Pista te ayuda sin decirte ninguna letra: te recuerda la definición, cuántas letras y vocales tiene y lo que ya llevas.', img: `<svg viewBox="0 0 220 130"><text x="110" y="78" text-anchor="middle" font-size="40">⏱ 💡 🏆</text></svg>` },
 ] };
 
 export function mount(root, api) {
@@ -115,7 +115,7 @@ export function mount(root, api) {
     }, 30);
   }
   function layout() {
-    box.innerHTML = `<div class="top"><span class="pill lv">${tier.t}</span><span class="pill tm" id="cwT">⏱ 0:00</span><button class="pill" data-a="hint">💡 Letra</button><button class="pill" data-a="snd">${api.soundOn() ? '🔊' : '🔇'}</button><button class="pill" data-a="menu">Niveles</button></div>
+    box.innerHTML = `<div class="top"><span class="pill lv">${tier.t}</span><span class="pill tm" id="cwT">⏱ 0:00</span><button class="pill" data-a="hint">💡 Pista</button><button class="pill" data-a="snd">${api.soundOn() ? '🔊' : '🔇'}</button><button class="pill" data-a="menu">Niveles</button></div>
       <div class="clue" id="cwC"></div>
       <div class="scroll"><div class="board" id="cwB"><div class="gr" id="cwG"></div></div><div class="lists" id="cwL"></div></div>
       <div class="kb">${KB.map(r => `<div class="kr">${[...r].map(ch => `<div class="k" data-k="${ch}">${ch}</div>`).join('')}</div>`).join('')}</div>`;
@@ -191,25 +191,32 @@ export function mount(root, api) {
   /* ---------- tocar y arrastrar ---------- */
   let D = null, onMove, onUp;
   const cellAt = (x, y) => document.elementsFromPoint(x, y).map(e => e.closest?.('.c')).find(Boolean);
+  function nearCells(x, y) { // casillas candidatas: bajo la letra que vuela, bajo el dedo y la más cercana
+    const out = [cellAt(x, y - 26), cellAt(x, y)];
+    let best = null, bd = 1e9; box.querySelectorAll('#cwG .c').forEach(c => { const r = c.getBoundingClientRect(), d = Math.min(Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - (y - 26)), Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y)); if (d < bd) { bd = d; best = c; } });
+    if (best && bd < s * .75) out.push(best);
+    return [...new Set(out.filter(Boolean))];
+  }
   box.addEventListener('pointerdown', e => {
     if (done || !Z) return;
     const k = e.target.closest('.k');
-    if (k) { e.preventDefault(); const f = document.createElement('div'); f.className = 'fly'; f.textContent = k.dataset.k; f.style.left = e.clientX + 'px'; f.style.top = (e.clientY - 30) + 'px'; document.body.appendChild(f); D = { ch: k.dataset.k, f, key: k, x0: e.clientX, y0: e.clientY, moved: false, over: null }; api.sound('pick'); return; }
+    if (k) { e.preventDefault(); const f = document.createElement('div'); f.className = 'fly'; f.textContent = k.dataset.k; f.style.left = e.clientX + 'px'; f.style.top = (e.clientY - 26) + 'px'; document.body.appendChild(f); D = { ch: k.dataset.k, f, key: k, x0: e.clientX, y0: e.clientY, moved: false, over: null }; api.sound('pick'); return; }
     const c = e.target.closest('.c'); if (c) {
       const now = Date.now();
       if (lastTap.k === c.dataset.c && now - lastTap.t < 380) { const ws = Z.cells[c.dataset.c].words.map(i => Z.words[i]); if (ws.length > 1) dir = dir === 'h' ? 'v' : 'h'; select(c.dataset.c); bubble(); lastTap = { k: null, t: 0 }; return; }
-      lastTap = { k: c.dataset.c, t: now }; select(c.dataset.c);
+      lastTap = { k: c.dataset.c, t: now }; select(c.dataset.c); bubble(); // un toque: sale la pista de su palabra
     }
   });
   addEventListener('pointermove', onMove = e => {
-    if (!D) return; D.f.style.left = e.clientX + 'px'; D.f.style.top = (e.clientY - 30) + 'px';
+    if (!D) return; e.preventDefault?.(); D.f.style.left = e.clientX + 'px'; D.f.style.top = (e.clientY - 26) + 'px';
     if (Math.hypot(e.clientX - D.x0, e.clientY - D.y0) > 12) D.moved = true;
-    const c = cellAt(e.clientX, e.clientY - 30); if (D.over !== c) { D.over?.classList.remove('drop'); D.over = c; c?.classList.add('drop'); }
+    D.cands = nearCells(e.clientX, e.clientY); const c = D.cands.find(x => !Z.cells[x.dataset.c].got) || D.cands[0] || null; if (D.over !== c) { D.over?.classList.remove('drop'); D.over = c; c?.classList.add('drop'); }
   });
   addEventListener('pointerup', onUp = e => {
     if (!D) return; const d = D; D = null; d.over?.classList.remove('drop');
     let ok = false;
-    if (d.moved && d.over) ok = tryLetter(d.over.dataset.c, d.ch, true);
+    if (d.moved) { const cs = nearCells(e.clientX, e.clientY), hit = cs.find(c => { const z = Z.cells[c.dataset.c]; return z && !z.got && z.ch === d.ch; }); // si encaja en alguna de las casillas bajo el dedo, se queda
+      if (hit) ok = tryLetter(hit.dataset.c, d.ch, true); else { const t = cs.find(c => !Z.cells[c.dataset.c].got); if (t) ok = tryLetter(t.dataset.c, d.ch, true); } }
     else if (!d.moved && sel) ok = tryLetter(sel, d.ch, false);
     if (ok) { d.f.remove(); return; }
     const r = d.key.getBoundingClientRect(); d.f.classList.add('back'); d.f.style.left = (r.left + r.width / 2) + 'px'; d.f.style.top = (r.top + r.height / 2) + 'px'; setTimeout(() => d.f.remove(), 260);
@@ -220,7 +227,11 @@ export function mount(root, api) {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     if (a === 'hist') return history();
     if (a === 'snd') { api.setSound(!api.soundOn()); e.target.closest('[data-a]').textContent = api.soundOn() ? '🔊' : '🔇'; return; }
-    if (a === 'hint') { if (done || !Z) return; let k = sel && !Z.cells[sel].got ? sel : null; if (!k) { const w = curWord(); k = w && cellsOf(w).find(x => !Z.cells[x].got); } if (!k) k = Object.keys(Z.cells).find(x => !Z.cells[x].got); if (k) { hints++; if (k !== sel) select(k); tryLetter(k, Z.cells[k].ch, false); } return; }
+    if (a === 'hint') { if (done || !Z) return; const w = curWord(); if (!w) return; hints++; // pista sin decir ninguna letra
+      const pat = cellsOf(w).map(k => Z.cells[k].got ? Z.cells[k].ch : '_').join(' '), voc = w.w.filter(c => 'AEIOU'.includes(c)).length, cruces = cellsOf(w).filter(k => Z.cells[k].words.length > 1 && !Z.cells[k].got).length;
+      box.querySelector('.bub')?.remove(); const b = document.createElement('div'); b.className = 'bub';
+      b.innerHTML = `<b>💡 Pista · ${w.num} ${w.d === 'h' ? 'Horizontal ➡️' : 'Vertical ⬇️'}</b>${w.c}<div style="font:800 22px var(--fh);letter-spacing:3px;color:${PET};margin:6px 0">${pat}</div><small style="color:#8a6c4d">${w.w.length} letras · ${voc} vocal${voc === 1 ? '' : 'es'}${cruces ? ` · ${cruces} casilla${cruces === 1 ? '' : 's'} se cruza${cruces === 1 ? '' : 'n'} con otra palabra: resuélvela antes` : ''}</small>`;
+      box.querySelector('#cwB').appendChild(b); api.sound('tap'); setTimeout(() => b.remove(), 5000); b.onclick = () => b.remove(); return; }
     if (a === 'menu') { if (!done && Z && Object.values(Z.cells).some(c => c.got)) { api.modal(`<h2>¿Dejar el crucigrama?</h2><p>Si vuelves a los niveles, esta partida no cuenta.</p><div class="acts"><button class="btn" data-close id="cwQ">Sí, dejarlo</button><button class="btn ghost" data-close>Seguir jugando</button></div>`); document.getElementById('cwQ').onclick = () => { api.cheer('quit', 'Has dejado el crucigrama. ¡El próximo lo terminas!'); menu(); }; return; } menu(); }
   });
   if (location.hostname === 'localhost') window.__cw = () => Z; // solo para pruebas

@@ -52,6 +52,12 @@ export function mount(root, api) {
   .sl .sltg{display:flex;align-items:center;gap:12px;justify-content:space-between;font-weight:800;text-align:left}.sl .sltg>span{flex:1}
   .sl .tog{width:58px;height:34px;border-radius:99px;background:#cdbb9e;position:relative;flex:none;transition:background .2s}.sl .tog::after{content:"";position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 4px #0003;transition:left .2s}
   .sl .tog.on{background:var(--acc)}.sl .tog.on::after{left:28px}
+  .sl .sc{display:flex;flex-direction:column;align-items:center;gap:8px;flex:1;min-height:0;width:100%}
+  .sl.land{flex-direction:row;align-items:stretch;gap:6px;padding:4px 4px calc(4px + env(safe-area-inset-bottom)) calc(4px + env(safe-area-inset-left))}
+  .sl.land .sc{display:block;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:0 4px 24px}
+  .sl.land .hud{margin:2px 0 6px}.sl.land .bd{flex:none;width:100%;touch-action:pan-y}.sl.land .cd{touch-action:none}
+  .sl.land .bar{grid-template-columns:1fr;width:74px;flex:none;align-content:center;gap:8px;padding-right:env(safe-area-inset-right)}
+  .sl.land .bar .btn{min-height:58px;font-size:12px;padding:6px 2px}
   .sl .hud{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;width:100%}
   .sl .pill{background:var(--card);border:2px solid var(--line);border-radius:99px;padding:3px 11px;font-weight:800;font-size:14px;white-space:nowrap}
   .sl .pill.t{cursor:pointer}.sl .pill.t.off{opacity:.55}
@@ -60,6 +66,8 @@ export function mount(root, api) {
   .sl .slot svg{width:45%;opacity:.45}
   .sl .cd{position:absolute;transition:left .22s ease,top .22s ease,transform .22s;will-change:left,top;filter:drop-shadow(0 1px 1.5px #4a2e1240)}
   .sl .cd .cs{width:100%;height:100%;display:block;border-radius:7%/5%;pointer-events:none}
+  .sl.flyall .cd{transition:left .5s cubic-bezier(.3,.1,.25,1),top .5s cubic-bezier(.2,-.6,.3,1),transform .5s}
+  .sl .cd.vuela{animation:slvuela .55s ease-out;z-index:400!important}@keyframes slvuela{0%{transform:scale(1) rotate(0)}45%{transform:scale(1.25) rotate(-12deg);filter:drop-shadow(0 12px 12px #4a2e1266)}100%{transform:scale(1) rotate(0)}}
   .sl .cd.drag{transition:none;filter:drop-shadow(0 8px 10px #4a2e1266);z-index:500!important}
   .sl .cd.hint{animation:slh 1s ease-in-out 2}@keyframes slh{50%{transform:translateY(-8px);filter:drop-shadow(0 0 8px #ffcf3f)}}
   .sl .cd.no{animation:slno .3s}@keyframes slno{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
@@ -84,6 +92,7 @@ export function mount(root, api) {
 
   /* ---------- menú ---------- */
   function menu() {
+    box.classList.remove('land');
     clearInterval(tick); clearTimeout(autoT); G = null; els = {}; api.clearReport(); const sv = load();
     box.innerHTML = `<div class="menu">${sv && !sv.won && sv.moves ? `<div class="opt"><h3>▶️ Seguir la partida</h3><p>Tienes un solitario a medias (${sv.moves} movimientos).</p><button class="btn" data-cont>Continuar</button></div>` : ''}
       <div class="opt"><h3>🃏 Partida nueva</h3><p>Elige cuántas cartas sacas del mazo cada vez:</p>
@@ -104,17 +113,19 @@ export function mount(root, api) {
   }
   function start(draw) { prog.draw = draw; prog.plays = (prog.plays || 0) + 1; saveProg(); G = deal(draw); save(); play(); }
   function play() {
+    if (G) G.flying = false; box.classList.remove('flyall');
     api.clearReport(); clearInterval(tick); els = {};
     tick = setInterval(() => { if (G && !G.won && document.visibilityState === 'visible') { G.secs++; const t = box.querySelector('#slT'); if (t && G.timer) t.textContent = '⏱ ' + mmss(G.secs); if (G.secs % 15 === 0) save(); } }, 1000);
-    box.innerHTML = `<div class="hud"><span class="pill">${G.draw === 1 ? 'Robar 1' : 'Robar 3'}</span><span class="pill t ${G.timer ? '' : 'off'}" id="slT" data-tt>${G.timer ? '⏱ ' + mmss(G.secs) : '⏱ sin tiempo'}</span><span class="pill" id="slM">${G.moves} movs</span></div>
-      <div class="bd" id="slB"></div>
+    box.innerHTML = `<div class="sc" id="slS"><div class="hud"><button class="pill t" data-snd>${api.soundOn() ? '🔊' : '🔇'}</button><span class="pill">${G.draw === 1 ? 'Robar 1' : 'Robar 3'}</span><span class="pill t ${G.timer ? '' : 'off'}" id="slT" data-tt>${G.timer ? '⏱ ' + mmss(G.secs) : '⏱ sin tiempo'}</span><span class="pill" id="slM">${G.moves} movs</span></div>
+      <div class="bd" id="slB"></div></div>
       <div class="bar"><button class="btn ghost" data-a="undo">${I('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>')}Deshacer</button><button class="btn ghost" data-a="hint">${I('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>')}Pista</button><button class="btn ghost" data-a="give">${I('<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>')}Me rindo</button><button class="btn ghost" data-a="menu">${I('<path d="M4 6h16M4 12h16M4 18h16"/>')}Menú</button></div>`;
     layout(); draw();
   }
-  function layout() {
-    const B = box.querySelector('#slB'); if (!B) return; const W = B.clientWidth, H = B.clientHeight, gap = Math.max(4, W * .012);
-    const cw = Math.min((W - gap * 8) / 7, (H - 20) / 1.4 / 3.2), ch = cw * 1.4, x = i => gap + i * (cw + gap) + (W - (gap * 8 + cw * 7)) / 2;
-    geo = { W, H, cw, ch, gap, x, top: 2, row: 2 + ch + gap * 2.2 };
+  function layout() { // en apaisado: cartas grandes y el tablero se desliza con el dedo; los botones, a la derecha
+    const land = box.clientWidth > box.clientHeight * 1.15; box.querySelector('#sl')?.classList.toggle('land', land); box.classList.toggle('land', land);
+    const B = box.querySelector('#slB'); if (!B) return; B.style.height = ''; const W = B.clientWidth, H = land ? box.clientHeight : B.clientHeight, gap = Math.max(4, W * .012);
+    const cw = land ? Math.min((W - gap * 8) / 7, 150) : Math.min((W - gap * 8) / 7, (H - 20) / 1.4 / 3.2), ch = cw * 1.4, x = i => gap + i * (cw + gap) + (W - (gap * 8 + cw * 7)) / 2;
+    geo = { W, H, cw, ch, gap, x, top: 2, row: 2 + ch + gap * 2.2, land };
   }
   const where = c => { // dónde está una carta: [pila, índice de pila, posición]
     if (G.stock.includes(c)) return ['stock', 0, G.stock.indexOf(c)]; if (G.waste.includes(c)) return ['waste', 0, G.waste.indexOf(c)];
@@ -125,7 +136,7 @@ export function mount(root, api) {
   function offs(t) { // separación vertical en cada columna, encogiendo si no cabe
     const { ch, H, row } = geo; let dn = ch * .13, up = ch * .29; const n = t.length; if (n < 2) return { dn, up };
     const nd = t.filter(c => !c.up).length, nu = n - nd - 1, need = row + ch + nd * dn + nu * up;
-    if (need > H) { const k = Math.max(.3, (H - row - ch) / (nd * dn + nu * up)); dn *= k; up *= k; }
+    if (need > H && !geo.land) { const k = Math.max(.3, (H - row - ch) / (nd * dn + nu * up)); dn *= k; up *= k; }
     return { dn, up };
   }
   function draw() {
@@ -147,10 +158,11 @@ export function mount(root, api) {
       if (e.dataset.up !== String(c.up)) { e.innerHTML = c.up ? face(c) : BACK; e.dataset.up = String(c.up); }
       e.style.width = cw + 'px'; e.style.height = ch + 'px'; e.style.zIndex = zz; e.style.left = l + 'px'; e.style.top = t + 'px';
     }
+    if (geo.land) { let mx = 0; for (const [, [, t]] of pos) mx = Math.max(mx, t); B.style.height = Math.max(mx + ch + 40, geo.row + ch * 2) + 'px'; }
     box.querySelector('#slM').textContent = G.moves + ' movs';
     const stockSlot = B.querySelector('.slot[data-p=stock]'); stockSlot.textContent = G.stock.length ? '' : G.waste.length ? '⟳' : '';
     const canAuto = !G.won && !G.stock.length && !G.waste.length && G.tab.every(t => t.every(c => c.up));
-    let A = B.querySelector('.auto'); if (canAuto && !A) { B.insertAdjacentHTML('beforeend', '<button class="btn auto" data-a="auto">✨ Terminar sola</button>'); } else if (!canAuto && A) A.remove();
+    if (canAuto && !G.flying) { G.flying = true; box.classList.add('flyall'); api.toast('✨ ¡Partida ganada! Las cartas vuelan a su sitio'); autoT = setTimeout(auto, 500); } // ganada: terminan solas
   }
 
   /* ---------- reglas ---------- */
@@ -161,7 +173,7 @@ export function mount(root, api) {
   function commit(before, sound = 'drop') {
     G.hist.push(before); if (G.hist.length > 200) G.hist.shift(); G.moves++;
     G.tab.forEach(t => { if (t.length && !top(t).up) { top(t).up = true; } });
-    api.sound(sound); save(); draw();
+    api.sound(sound === 'slide' ? 'cards' : 'card'); if (sound === 'star') setTimeout(() => api.sound('star'), 90); save(); draw();
     if (G.found.every(f => f.length === 13)) win();
   }
   function moveTo(src, cards, dst, di) { // src: [pila, i]
@@ -204,12 +216,12 @@ export function mount(root, api) {
   }
   function auto() {
     clearTimeout(autoT); if (!G || G.won) return;
-    for (const src of [...G.tab.map((t, i) => ['tab', i])]) { const c = top(G.tab[src[1]]); if (!c) continue; for (let i = 0; i < 4; i++) if (canFound(c, i)) { moveTo(src, [c], 'found', i); if (!G.won) autoT = setTimeout(auto, 140); return; } }
+    for (const src of [...G.tab.map((t, i) => ['tab', i])]) { const c = top(G.tab[src[1]]); if (!c) continue; for (let i = 0; i < 4; i++) if (canFound(c, i)) { const el = els[c.id]; if (el) { el.classList.remove('vuela'); void el.offsetWidth; el.classList.add('vuela'); el.addEventListener('animationend', () => el.classList.remove('vuela'), { once: true }); } moveTo(src, [c], 'found', i); if (!G.won) autoT = setTimeout(auto, 170); return; } }
   }
 
   /* ---------- final ---------- */
   function win() {
-    G.won = true; clearInterval(tick); save(); api.sound('win'); box.querySelector('.auto')?.remove();
+    G.won = true; clearInterval(tick); save(); api.sound('win'); box.querySelector('.auto')?.remove(); setTimeout(() => box.classList.remove('flyall'), 800); api.fireworks(5500);
     api.cheer('win', '¡Las 52 cartas en su sitio!');
     const secs = G.timer ? G.secs : null, prev = G.timer ? prog.best?.[G.draw] : null, record = G.timer && (!prev || secs < prev);
     prog.wins = (prog.wins || 0) + 1; prog.best = prog.best || {}; if (G.timer) prog.best[G.draw] = Math.min(prev || 1e9, secs);
@@ -217,13 +229,14 @@ export function mount(root, api) {
     api.finish({ game: 'solitario', draw: G.draw, won: true, moves: G.moves, secs: G.secs, timer: G.timer, undos: G.undos, hints: G.hints, recycles: G.recycles });
     const txt = `🃏 ¡He ganado un solitario (robar ${G.draw}) en IQMe${G.timer ? ` en ${mmss(G.secs)}` : ''} con ${G.moves} movimientos! ¿Lo mejoras? https://elialtarriba.github.io/IQMe/`;
     setTimeout(() => {
+      document.querySelector('.cheer')?.remove();
       api.modal(`<div class="slw" style="text-align:center"><h2>🎉 ¡Solitario completado!</h2>${G.timer ? `<p style="margin:0">Lo has hecho en</p><div class="big">${mmss(G.secs)}</div>${record ? `<div class="rec">🏆 ${prev ? `¡Nuevo récord! Antes: ${mmss(prev)}` : '¡Tu primer récord!'}</div>` : `<p class="note" style="margin:4px 0">Tu récord (robar ${G.draw}): <b>${mmss(prev)}</b></p>`}` : '<p>¡Sin mirar el reloj, como debe ser!</p>'}
         <div class="st"><div><b>${G.moves}</b><small>movimientos</small></div><div><b>${G.undos}</b><small>deshacer</small></div><div><b>${prog.wins}</b><small>ganadas</small></div></div>
         <div class="acts"><a class="btn" style="background:#25d366;color:#fff;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Compartir por WhatsApp</a></div>
         <div class="acts"><button class="btn" data-close id="slAgain">Otra partida</button><button class="btn ghost" id="slHist">🏆 Récords</button><button class="btn ghost" data-close id="slMenu">Menú</button></div>
         <p class="note">💡 La bombilla de arriba brilla: tu informe del psicólogo te espera.</p></div>`);
       document.getElementById('slAgain').onclick = () => start(G.draw); document.getElementById('slMenu').onclick = menu; document.getElementById('slHist').onclick = () => histo(G.draw);
-    }, 1500);
+    }, 2600);
   }
   function giveUp() {
     api.modal(`<div style="text-align:center"><div style="font-size:46px">🏳️</div><h2>¿Te rindes?</h2><p class="note">A veces el reparto no tiene salida. No pasa nada.</p><div class="acts"><button class="btn" data-close>Seguir intentando</button><button class="btn ghost" id="slGive">Me rindo</button></div></div>`);
@@ -252,7 +265,7 @@ export function mount(root, api) {
   });
   box.addEventListener('pointermove', e => {
     if (!drag || !drag.m) return; const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
-    if (!drag.moved && Math.hypot(dx, dy) < 7) return; drag.moved = true;
+    if (!drag.moved && Math.hypot(dx, dy) < 7) return; if (!drag.moved) api.sound('card'); drag.moved = true;
     drag.els.forEach((el, k) => { el.classList.add('drag'); el.style.zIndex = 500 + k; el.style.left = drag.start[k][0] + dx + 'px'; el.style.top = drag.start[k][1] + dy + 'px'; });
   });
   const endDrag = e => {
@@ -271,13 +284,14 @@ export function mount(root, api) {
   };
   box.addEventListener('pointerup', endDrag); box.addEventListener('pointercancel', () => { drag = null; draw(); });
   box.addEventListener('click', e => {
-    const t = e.target.closest('[data-new],[data-cont],[data-tog],[data-histo],[data-a],[data-tt]'); if (!t) return;
+    const t = e.target.closest('[data-new],[data-cont],[data-tog],[data-histo],[data-a],[data-tt],[data-snd]'); if (!t) return;
+    if ('snd' in t.dataset) { api.setSound(!api.soundOn()); t.textContent = api.soundOn() ? '🔊' : '🔇'; if (api.soundOn()) api.sound('card'); return; }
     if (t.dataset.new) start(+t.dataset.new);
     else if ('cont' in t.dataset) { G = load(); if (G) play(); }
     else if ('tog' in t.dataset) { prog.timer = !prog.timer; t.classList.toggle('on', prog.timer); saveProg(); api.sound('tap'); }
     else if ('histo' in t.dataset) histo();
     else if ('tt' in t.dataset) { G.timer = !G.timer; prog.timer = G.timer; saveProg(); t.classList.toggle('off', !G.timer); t.textContent = G.timer ? '⏱ ' + mmss(G.secs) : '⏱ sin tiempo'; api.toast(G.timer ? '⏱ Tiempo a la vista' : 'Tiempo oculto: juega tranquila'); save(); }
-    else if (t.dataset.a === 'undo') { const h = G.hist.pop(); if (!h) return; Object.assign(G, JSON.parse(h)); G.undos++; G.moves++; api.sound('slide'); save(); draw(); }
+    else if (t.dataset.a === 'undo') { const h = G.hist.pop(); if (!h) return; Object.assign(G, JSON.parse(h)); G.undos++; G.moves++; api.sound('card'); save(); draw(); }
     else if (t.dataset.a === 'hint') hint();
     else if (t.dataset.a === 'give') giveUp();
     else if (t.dataset.a === 'menu') { save(); menu(); }

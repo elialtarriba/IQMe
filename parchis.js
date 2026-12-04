@@ -19,6 +19,7 @@ const BOT = 'IQMe';
 
 /* dibujitos del manual */
 const tok = (x, y, c, r = 11) => `<circle cx="${x}" cy="${y + 3}" r="${r}" fill="#0003"/><circle cx="${x}" cy="${y}" r="${r}" fill="${COLS[c]}" stroke="${CDARK[c]}" stroke-width="2"/><circle cx="${x - r * .3}" cy="${y - r * .35}" r="${r * .3}" fill="#fff8"/>`;
+const PIP = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const die = (x, y, n, s = 40) => { const p = { 1: [[.5, .5]], 5: [[.25, .25], [.75, .25], [.5, .5], [.25, .75], [.75, .75]], 6: [[.25, .22], [.75, .22], [.25, .5], [.75, .5], [.25, .78], [.75, .78]] }[n]; return `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="9" fill="#fffaf0" stroke="#3b2a1e" stroke-width="2.5"/>${p.map(([a, b]) => `<circle cx="${x + a * s}" cy="${y + b * s}" r="${s * .09}" fill="#3b2a1e"/>`).join('')}`; };
 const cells = (x, y, n, w = 26, hl = -1, col = '#fbf3e3') => Array.from({ length: n }, (_, i) => `<rect x="${x + i * w}" y="${y}" width="${w}" height="${w}" fill="${i === hl ? '#f6d98a' : col}" stroke="#a88a62" stroke-width="1.5"/>`).join('');
 export const HELP = { title: 'Parchís', steps: [
@@ -46,13 +47,19 @@ export function mount(root, api) {
   .px .pc{position:absolute;width:calc(var(--s)*.82);height:calc(var(--s)*.82);transform:translate(-50%,-58%);border-radius:50%;transition:left .16s ease,top .16s ease;pointer-events:none;
     background:radial-gradient(circle at 35% 30%,#fff9 0 14%,transparent 16%),radial-gradient(circle at 50% 45%,var(--c) 55%,var(--d) 100%);box-shadow:0 calc(var(--s)*.12) 0 var(--d),0 calc(var(--s)*.18) calc(var(--s)*.12) #0005}
   .px .pc.can{animation:pxp 0.8s ease-in-out infinite;z-index:20}@keyframes pxp{50%{transform:translate(-50%,-75%) scale(1.12);box-shadow:0 calc(var(--s)*.12) 0 var(--d),0 0 0 calc(var(--s)*.14) #fff,0 0 calc(var(--s)*.4) #ffd54a}}
+  .px .die{width:78px;height:78px;flex:none;background:none;border:0;padding:0;perspective:420px;cursor:pointer;position:relative}
+  .px .die::after{content:"";position:absolute;left:12%;right:12%;bottom:-10px;height:12px;border-radius:50%;background:radial-gradient(ellipse,#3a234055,#3a234000 70%)}
+  .px .die:not([disabled])::before{content:"";position:absolute;inset:4px;border-radius:20px;box-shadow:0 0 0 4px #ffd54a,0 0 16px #ffd54a;animation:pxglow 1.2s ease-in-out infinite}@keyframes pxglow{50%{opacity:.25}}
+  .px .cube{position:absolute;inset:8px;transform-style:preserve-3d;transition:transform .95s cubic-bezier(.2,.75,.25,1.08)}
+  .px .cube .f{position:absolute;inset:0;border-radius:14px;background:radial-gradient(circle at 30% 25%,#fffdf6,#f6ead2 70%,#e8d6b2);box-shadow:inset 0 0 0 2px #e2cfa8,inset 0 -4px 6px #c9a77455;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:9px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+  .px .cube .f i{width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3c8a92,#1d6b73 60%,#0f4247);box-shadow:inset 0 1px 1px #0006;place-self:center;visibility:hidden}
+  .px .cube .f i.on{visibility:visible}.px .cube .f1 i.on{width:15px;height:15px;background:radial-gradient(circle at 35% 30%,#e06a4e,#c4553a 60%,#8a3422)}
+  .px .cube .f1{transform:translateZ(31px)}.px .cube .f6{transform:rotateY(180deg) translateZ(31px)}.px .cube .f2{transform:rotateY(90deg) translateZ(31px)}
+  .px .cube .f5{transform:rotateY(-90deg) translateZ(31px)}.px .cube .f3{transform:rotateX(90deg) translateZ(31px)}.px .cube .f4{transform:rotateX(-90deg) translateZ(31px)}
+  .px .pc.drag{transition:none;z-index:99!important;animation:none;transform:translate(-50%,-72%) scale(1.25)}
+  .px .tgt{position:absolute;width:calc(var(--s)*1.1);height:calc(var(--s)*1.1);transform:translate(-50%,-50%);border-radius:50%;border:3px dashed #ffd54a;box-shadow:0 0 12px #ffd54a;pointer-events:none;z-index:9;animation:pxt 1s ease-in-out infinite}@keyframes pxt{50%{transform:translate(-50%,-50%) scale(1.2)}}
   .px .foot{display:flex;align-items:center;gap:12px;width:min(460px,100%)}
   .px .msg{flex:1;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:8px 12px;font-weight:800;font-size:14.5px;min-height:50px;display:flex;align-items:center}
-  .px .die{width:64px;height:64px;flex:none;border-radius:16px;background:#fffaf0;border:3px solid #3b2a1e;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:8px;box-shadow:0 5px 0 #3b2a1e}
-  .px .die:not([disabled]){animation:pxd 1.2s ease-in-out infinite}@keyframes pxd{50%{box-shadow:0 5px 0 #3b2a1e,0 0 0 5px #ffd54a}}
-  .px .die[disabled]{opacity:.55;animation:none}
-  .px .die.roll{animation:pxr .6s ease-out}@keyframes pxr{0%{transform:rotate(0)}50%{transform:rotate(200deg) scale(1.15)}100%{transform:rotate(360deg)}}
-  .px .die i{width:11px;height:11px;border-radius:50%;background:#3b2a1e;place-self:center;visibility:hidden}.px .die i.on{visibility:visible}
   .px .codebox{font-family:var(--fh);font-size:40px;letter-spacing:8px;text-align:center;background:var(--bg2,#f3e6cf);border-radius:16px;padding:8px}
   </style><div class="px" id="px"></div>`;
   const box = root.querySelector('#px'), esc = api.esc, cloud = api.store.cloud;
@@ -107,7 +114,7 @@ export function mount(root, api) {
       <div class="bw" id="bw">${[...SAFE].map(a => { const [r, c] = TRACK[a], s = START.indexOf(a); return s >= 0 ? `<div class="st" style="left:${cx(c) * 100}%;top:${cy(r) * 100}%;width:5.2%;height:5.2%;background:${COLS[s]}"></div>` : ''; }).join('')}
         ${[...SAFE].map(a => { const [r, c] = TRACK[a]; return `<div class="mk" style="left:${cx(c) * 100}%;top:${cy(r) * 100}%">${START.includes(a) ? '' : '★'}</div>`; }).join('')}
         ${S.players.map((p, pl) => S.pcs[pl].map((x, k) => `<div class="pc" id="pc${pl}_${k}" style="--c:${COLS[p.c]};--d:${CDARK[p.c]}"></div>`).join('')).join('')}</div>
-      <div class="foot"><div class="msg" id="pxMsg"></div><button class="die" id="die" aria-label="Tirar el dado" ${mine && S.phase === 'roll' && !busy ? '' : 'disabled'}>${Array(9).fill('<i></i>').join('')}</button></div>
+      <div class="foot"><div class="msg" id="pxMsg"></div><button class="die" id="die" aria-label="Tirar el dado" ${mine && S.phase === 'roll' && !busy ? '' : 'disabled'}><div class="cube" id="cube">${[1, 2, 3, 4, 5, 6].map(n => `<div class="f f${n}">${Array(9).fill(0).map((_, k) => `<i class="${PIP[n].includes(k) ? 'on' : ''}"></i>`).join('')}</div>`).join('')}</div></button></div>
       <div class="seg" style="width:min(460px,100%)">${S.winner >= 0 ? '<button class="btn" data-again>Otra partida</button>' : ''}<button class="btn ghost sm" data-menu>Menú</button></div>`;
     const bw = box.querySelector('#bw'); bw.style.setProperty('--s', bw.clientWidth * .055 + 'px');
     placeAll(); face(S.dice || 5); highlight();
@@ -118,17 +125,22 @@ export function mount(root, api) {
     for (const g of Object.values(groups)) g.forEach(([pl, k], i) => { const e = box.querySelector(`#pc${pl}_${k}`); if (!e) return; let [x, y] = ptOf(pl, k, S.pcs[pl][k]); if (g.length > 1) { x += (i ? .012 : -.012); y += (i ? .008 : -.008); } e.style.left = x * 100 + '%'; e.style.top = y * 100 + '%'; e.style.zIndex = 10 + Math.round(y * 100); });
   }
   const say = t => { const m = box.querySelector('#pxMsg'); if (m) m.textContent = t; };
-  function face(n) { const on = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n] || []; box.querySelectorAll('#die i').forEach((d, k) => d.classList.toggle('on', on.includes(k))); }
+  let rx = 0, ry = 0; // dado 3D: gira hasta enseñar la cara n
+  const ROT = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
+  function face(n, spin) {
+    const c = box.querySelector('#cube'); if (!c || !ROT[n]) return; const [x, y] = ROT[n];
+    if (spin) { rx += 720 + (Math.random() < .5 ? 360 : 0); ry += 720; rx = rx - (rx % 360) + x; ry = ry - (ry % 360) + y; c.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`; }
+    else { rx = x; ry = y; c.style.transition = 'none'; c.style.transform = `rotateX(${x - 12}deg) rotateY(${y + 18}deg)`; void c.offsetWidth; c.style.transition = ''; }
+  }
   let moves = [];
   function highlight() { box.querySelectorAll('.pc.can').forEach(e => e.classList.remove('can')); if (!(S.phase === 'move' || S.phase === 'bonus') || !isMyTurn() || busy) return; moves.forEach(m => box.querySelector(`#pc${S.turn}_${m.k}`)?.classList.add('can')); }
 
   /* ---------- un turno ---------- */
   function roll(forced) {
-    if (busy || S.winner >= 0 || S.phase !== 'roll') return; busy = true; const pl = S.turn, n = forced || 1 + Math.random() * 6 | 0;
-    const d = box.querySelector('#die'); if (d) { d.disabled = true; d.classList.remove('roll'); void d.offsetWidth; d.classList.add('roll'); }
-    const spin = setInterval(() => face(1 + Math.random() * 6 | 0), 70);
+    if (busy || S.winner >= 0 || S.phase !== 'roll') return; busy = true; fallos = 0; const pl = S.turn, n = forced || 1 + Math.random() * 6 | 0;
+    const d = box.querySelector('#die'); if (d) d.disabled = true; face(n, true); api.sound('slide');
     setTimeout(() => {
-      clearInterval(spin); face(n); api.sound('drop'); S.dice = n; S.sixes = n === 6 ? S.sixes + 1 : 0; S.phase = 'move'; busy = false;
+      api.sound('drop'); S.dice = n; S.sixes = n === 6 ? S.sixes + 1 : 0; S.phase = 'move'; busy = false;
       if (myIdx() === pl && mode !== 'local') { st.rolls++; if (n === 6) st.sixes++; }
       const who = S.players[pl].n;
       if (S.sixes === 3) { // tres seises: la última ficha movida vuelve a casa
@@ -141,15 +153,14 @@ export function mount(root, api) {
       S.last = { who: pl, txt: `${who} saca un ${n}${steps() === 7 ? ' (cuenta 7)' : ''}` };
       if (mode === 'online') push();
       if (S.players[pl].bot) return botPick();
-      if (moves.length === 1) { say(S.last.txt); setTimeout(() => doMove(moves[0]), 450); return; }
-      render(); say(S.last.txt + ' · Toca la ficha que quieres mover.');
-    }, 600);
+      render(); say(S.last.txt + (moves.length === 1 ? ' · Coge la ficha que brilla y llévala a su casilla.' : ' · Coge una de las fichas que brillan y llévala a su casilla.'));
+    }, 1000);
   }
   function path(pl, from, to) { const P = []; for (let p = Math.max(0, from + 1); p <= to; p++) P.push(p); return from === -1 ? [0] : P; }
-  function doMove(m) {
+  function doMove(m, ya) { // ya = la ficha ya la ha llevado la jugadora con el dedo
     if (busy) return; busy = true; const pl = S.turn, k = m.k, from = S.pcs[pl][k], who = S.players[pl].n; highlight();
     box.querySelectorAll('.pc.can').forEach(e => e.classList.remove('can'));
-    const P = path(pl, from, m.to); let i = 0;
+    const P = ya ? [m.to] : path(pl, from, m.to); let i = 0;
     const step = () => {
       if (i < P.length) { S.pcs[pl][k] = P[i++]; placeAll(); api.sound('tap'); setTimeout(step, 150); return; }
       S.lastK = k; let txt = S.last?.txt || '', bonus = 0;
@@ -158,7 +169,7 @@ export function mount(root, api) {
       if (m.to >= 56) { bonus = 10; txt = `¡${who} mete una ficha en el centro! Cuenta 10 🏠`; api.sound('star'); if (myIdx() === pl && mode !== 'local') st.home++; }
       placeAll(); S.last = { who: pl, txt }; busy = false;
       if (S.pcs[pl].every(p => p >= 56)) { S.winner = pl; S.seq++; if (mode === 'online') push(); render(); return finish(); }
-      if (bonus) { S.phase = 'bonus'; S.bonus = bonus; moves = legal(pl, bonus); if (moves.length) { S.last.txt += ''; if (mode === 'online') push(); if (S.players[pl].bot) return botPick(); render(); say(txt + ' · Elige qué ficha avanza ' + bonus + '.'); if (moves.length === 1) setTimeout(() => doMove(moves[0]), 600); return; } S.last.txt += ` (no puede contar ${bonus})`; }
+      if (bonus) { S.phase = 'bonus'; S.bonus = bonus; moves = legal(pl, bonus); if (moves.length) { S.last.txt += ''; if (mode === 'online') push(); if (S.players[pl].bot) return botPick(); render(); say(txt + ` · Coge la ficha que quieras y llévala ${bonus} casillas más (te marco dónde).`); return; } S.last.txt += ` (no puede contar ${bonus})`; }
       if (S.dice === 6 && S.phase !== 'bonus-done') return again();
       endTurn();
     }; step();
@@ -189,13 +200,30 @@ export function mount(root, api) {
     api.finish({ game: 'parchis', mode, outcome: won ? 'win' : 'lose', winner: winnerName, players: S.players.length, rolls: st.rolls, eaten: st.eaten, lost: st.lost, home: st.home, secs: (Date.now() - st.t0) / 1000 });
   }
 
-  /* ---------- toques en el tablero: la ficha que se puede mover más cercana ---------- */
-  box.addEventListener('pointerup', e => {
-    const bw = e.target.closest('#bw'); if (!bw || !S || busy || !isMyTurn() || !(S.phase === 'move' || S.phase === 'bonus')) return;
-    const r = bw.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; let best = null, bd = .09;
+  /* ---------- tu ficha: la coges y la llevas tú hasta su casilla ---------- */
+  let G = null, fallos = 0;
+  const bpt = (e, bw) => { const r = bw.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  function marcar(m) { const bw = box.querySelector('#bw'); bw?.querySelectorAll('.tgt').forEach(t => t.remove()); if (!m || !bw) return; const [x, y] = ptOf(S.turn, m.k, m.to); const t = document.createElement('div'); t.className = 'tgt'; t.style.left = x * 100 + '%'; t.style.top = y * 100 + '%'; bw.appendChild(t); }
+  box.addEventListener('pointerdown', e => {
+    const bw = e.target.closest('#bw'); if (!bw || !S || busy || !isMyTurn() || S.players[S.turn].bot || !(S.phase === 'move' || S.phase === 'bonus')) return;
+    const [x, y] = bpt(e, bw); let best = null, bd = .07;
     for (const m of moves) { const [px, py] = ptOf(S.turn, m.k, S.pcs[S.turn][m.k]), d = Math.hypot(px - x, py - y); if (d < bd) { bd = d; best = m; } }
-    if (best) doMove(best); else api.sound('bump');
+    if (!best) return; e.preventDefault(); try { bw.setPointerCapture(e.pointerId); } catch {}
+    const el = box.querySelector(`#pc${S.turn}_${best.k}`); el.classList.remove('can'); el.classList.add('drag');
+    G = { m: best, el, bw }; api.sound('pick'); if (S.phase === 'bonus' || fallos) marcar(best);
   });
+  box.addEventListener('pointermove', e => { if (!G) return; const [x, y] = bpt(e, G.bw); G.el.style.left = x * 100 + '%'; G.el.style.top = y * 100 + '%'; });
+  const soltar = e => {
+    if (!G) return; const g = G; G = null; g.el.classList.remove('drag'); const [x, y] = bpt(e, g.bw);
+    // ¿la has dejado en su casilla? (cualquier ficha que pueda ir ahí con esta tirada)
+    const ok = moves.find(m => { const [tx, ty] = ptOf(S.turn, m.k, m.to); return (m.k === g.m.k || S.pcs[S.turn][m.k] === S.pcs[S.turn][g.m.k]) && Math.hypot(tx - x, ty - y) < .045; });
+    const sameSpot = Math.hypot(...(([px, py]) => [px - x, py - y])(ptOf(S.turn, g.m.k, S.pcs[S.turn][g.m.k]))) < .03;
+    if (ok) { fallos = 0; marcar(null); api.sound('click'); return doMove({ ...ok, k: g.m.k }, true); }
+    placeAll(); highlight(); if (sameSpot) return;
+    fallos++; api.sound('bump'); marcar(g.m);
+    say(S.phase === 'bonus' ? `Esa no es: avanza ${S.bonus} casillas. Te marco dónde va.` : g.m.exit ? 'Con el 5, la ficha sale a tu casilla de salida. Te la marco.' : `Esa no es: cuenta ${steps()} casillas. Te marco dónde va.`);
+  };
+  box.addEventListener('pointerup', soltar); box.addEventListener('pointercancel', () => { if (G) { G.el.classList.remove('drag'); G = null; placeAll(); highlight(); } });
 
   /* ---------- online ---------- */
   const ref = c => api.store.db.doc('games/PCH-' + c);
@@ -248,7 +276,7 @@ export function mount(root, api) {
     else if ('again' in t.dataset) { api.clearReport(); st = newStats(); const sq = S.seq; S = fresh(S.players.map(({ n, bot }) => bot ? { n, bot } : { n }), S.N); S.seq = sq; if (mode === 'online') { seen = 0; await push(); } render(); }
   });
   const onR = () => { const bw = box.querySelector('#bw'); if (S && bw) { bw.style.setProperty('--s', bw.clientWidth * .055 + 'px'); placeAll(); } }; addEventListener('resize', onR);
-  if (location.hostname === 'localhost') window.__pch = { get S() { return S; }, set S(v) { S = v; }, render: () => render(), roll: n => roll(n) };
+  if (location.hostname === 'localhost') window.__pch = { get S() { return S; }, set S(v) { S = v; }, render: () => render(), roll: n => roll(n), pt: (pl, k, q) => ptOf(pl, k, q), get moves() { return moves; } };
   menu();
   return { busy: () => !!(S && S.started && S.winner < 0 && st && st.rolls > 0), unmount() { if (unsub) unsub(); clearTimeout(botT); removeEventListener('resize', onR); } };
 }

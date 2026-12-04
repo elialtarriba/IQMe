@@ -1,5 +1,6 @@
 // IQMe · LA OCA DE FIESTA: 63 casillas, contra IQMe (la máquina) u online hasta 4 jugadores
 const W = 7, H = 9, N = 63;
+const PIP = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const OCAS = [5, 9, 14, 18, 23, 27, 32, 36, 41, 45, 50, 54, 59];
 const SP = { 6: 'puente', 12: 'puente', 19: 'cordon', 26: 'dado', 53: 'dado', 31: 'piscina', 42: 'laberinto', 52: 'karaoke', 58: 'globo', 63: 'meta' };
 OCAS.forEach(n => SP[n] = 'oca');
@@ -22,6 +23,18 @@ const INFO = {
   globo: { n: '58', good: false, d: '¡PUM! Se pincha tu globo y se acaba tu fiesta: vuelves a la casilla 1 a empezar de nuevo.' },
   meta: { n: '63', good: true, d: 'La meta. Hay que llegar con el número justo: si te pasas, rebotas hacia atrás. ¡Quien llegue primero sopla las velas!' },
 };
+const QUE = { oca: 'Saltas a la siguiente oca y vuelves a tirar', puente: 'Saltas al otro puente (6 ↔ 12) y vuelves a tirar', dado: 'Saltas al otro dado (26 ↔ 53) y vuelves a tirar', cordon: 'Te quedas 1 turno sin tirar', piscina: 'Te quedas 2 turnos sin tirar', laberinto: 'Vuelves atrás, a la casilla 30', karaoke: 'Te quedas 2 turnos sin tirar', globo: 'Vuelves a la casilla 1, a empezar', meta: 'Ganas si llegas con el número justo; si te pasas, rebotas' };
+
+/* ---------- la voz de la Oca (dice la frase de cada casilla) ---------- */
+const FRASE = { oca: '¡De oca a oca, y tiro porque me toca!', puente: '¡De puente a puente, y tiro porque me guía la corriente!', dado: '¡De dado a dado, y tiro porque me ha tocado!', cordon: '¡Cola en la zona VIP! Un turno sin tirar.', piscina: '¡Al agua, a la piscina de bolas! Dos turnos sin tirar.', laberinto: '¡Me he perdido en el laberinto! Vuelvo a la casilla treinta.', karaoke: '¡Al karaoke! Dos turnos cantando sin tirar.', globo: '¡Pum! Se ha pinchado el globo. ¡A la salida!', meta: '¡He llegado a la gran fiesta!' };
+let VOZ = null;
+function hablar(t, on) {
+  try { const sy = window.speechSynthesis; if (!sy || !on || !t) return;
+    if (!VOZ) { const vs = sy.getVoices(); VOZ = vs.find(v => /^es-ES/i.test(v.lang) && /Mónica|Monica|Paulina|Marisol|Google/i.test(v.name)) || vs.find(v => /^es-ES/i.test(v.lang)) || vs.find(v => /^es/i.test(v.lang)) || null; }
+    sy.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'es-ES'; if (VOZ) u.voice = VOZ; u.rate = 1; u.pitch = 1.15; sy.speak(u);
+  } catch {}
+}
+try { speechSynthesis.onvoiceschanged = () => { VOZ = null; }; } catch {}
 const svg = b => `<svg viewBox="0 0 110 84">${b}</svg>`;
 const ic = (k, x, y, s = 30) => `<image href="${IMGF[k]}" x="${x}" y="${y}" width="${s}" height="${s}"/>`;
 const imgs = (ks, y = 22, s = 64) => ks.map((k, i) => `<image href="${IMGF[k]}" x="${110 - (ks.length * (s + 6) - 6) / 2 + i * (s + 6)}" y="${y}" width="${s}" height="${s}"/>`).join('');
@@ -96,16 +109,28 @@ export function mount(root, api) {
   .oc .c.sp{background:#fcebcb;outline:2.5px solid var(--acc3);outline-offset:-3px}
   .oc .c.goal{background:var(--acc3)}
   .oc .tk{z-index:4;position:absolute;width:calc(var(--s)*.46);height:calc(var(--s)*.46);border-radius:50%;border:2.5px solid #fff;box-shadow:0 3px 6px #0006;display:grid;place-items:center;color:#fff;font:800 calc(var(--s)*.2)/1 var(--fb);transition:left .16s ease-out,top .16s ease-out;z-index:3;transform:translate(-50%,-50%)}
+  .oc .die{width:78px;height:78px;flex:none;background:none;border:0;padding:0;perspective:420px;cursor:pointer;position:relative}
+  .oc .die::after{content:"";position:absolute;left:12%;right:12%;bottom:-10px;height:12px;border-radius:50%;background:radial-gradient(ellipse,#3a234055,#3a234000 70%)}
+  .oc .die[disabled]{cursor:default}
+  .oc .cube{position:absolute;inset:8px;transform-style:preserve-3d;transition:transform .95s cubic-bezier(.2,.75,.25,1.08)}
+  .oc .cube .f{position:absolute;inset:0;border-radius:14px;background:radial-gradient(circle at 30% 25%,#fffdf6,#f6ead2 70%,#e8d6b2);box-shadow:inset 0 0 0 2px #e2cfa8,inset 0 -4px 6px #c9a77455;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:9px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+  .oc .cube .f i{width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3c8a92,#1d6b73 60%,#0f4247);box-shadow:inset 0 1px 1px #0006;place-self:center;visibility:hidden}
+  .oc .cube .f i.on{visibility:visible}.oc .cube .f1 i.on{width:15px;height:15px;background:radial-gradient(circle at 35% 30%,#e06a4e,#c4553a 60%,#8a3422)}
+  .oc .cube .f1{transform:translateZ(31px)}.oc .cube .f6{transform:rotateY(180deg) translateZ(31px)}.oc .cube .f2{transform:rotateY(90deg) translateZ(31px)}
+  .oc .cube .f5{transform:rotateY(-90deg) translateZ(31px)}.oc .cube .f3{transform:rotateX(90deg) translateZ(31px)}.oc .cube .f4{transform:rotateX(-90deg) translateZ(31px)}
+  .oc .tk.grab{cursor:grab;z-index:6;animation:ocgrab 1s ease-in-out infinite}.oc .tk.drag{transition:none;z-index:8;transform:translate(-50%,-60%) scale(1.25);box-shadow:0 10px 16px #0007;animation:none}
+  @keyframes ocgrab{50%{transform:translate(-50%,-58%) scale(1.12)}}
+  .oc .c.tgt{box-shadow:inset 0 0 0 4px var(--acc),0 0 12px var(--acc);animation:octgt 1s ease-in-out infinite}@keyframes octgt{50%{box-shadow:inset 0 0 0 4px var(--acc3),0 0 18px var(--acc3)}}
+  .oc .c.over{filter:brightness(1.15);transform:scale(1.06)}
   .oc .tk.hop{animation:hop .18s}
   @keyframes hop{50%{transform:translate(-50%,-85%)}}
   .oc .foot{display:flex;align-items:center;gap:12px;width:min(460px,100%)}
   .oc .msg{flex:1;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:8px 12px;font-weight:700;font-size:14.5px;min-height:56px;display:flex;align-items:center}
-  .oc .die{width:72px;height:72px;flex:none;border-radius:18px;background:#fff;box-shadow:0 5px 0 #0003,0 8px 18px #0003;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:10px;gap:2px;border:3px solid var(--acc)}
-  .oc .die[disabled]{opacity:.45;border-color:var(--line)}
-  .oc .die.roll{animation:roll .6s ease-out}
+  
+  
   @keyframes roll{0%{transform:rotate(0) scale(1)}40%{transform:rotate(200deg) scale(1.15)}100%{transform:rotate(360deg) scale(1)}}
-  .oc .die i{width:12px;height:12px;border-radius:50%;background:#3a2340;place-self:center;visibility:hidden}
-  .oc .die i.on{visibility:visible}
+  
+  
   .oc .codebox{font-family:var(--fh);font-size:40px;letter-spacing:8px;text-align:center;background:var(--bg2);border-radius:16px;padding:8px}
   </style><div class="oc" id="oc"></div>`;
   const box = root.querySelector('#oc'), esc = api.esc, cloud = api.store.cloud;
@@ -114,6 +139,7 @@ export function mount(root, api) {
   const myIdx = () => S ? S.players.findIndex(p => p.n === me()) : -1;
 
   function menu() {
+    DR = null; G = null;
     if (unsub) { unsub(); unsub = null; } clearTimeout(botT); S = null; mode = null;
     box.innerHTML = `<div class="menu">
       <div class="opt"><h3>🤖 Contra IQMe</h3><p>Juega contra la máquina de la app. Tiene mucho sentido del humor… y la misma suerte que tú.</p><button class="btn sm" data-bot>Jugar contra IQMe</button></div>
@@ -130,13 +156,19 @@ export function mount(root, api) {
     box.innerHTML = `<div class="pl">${S.players.map((p, i) => `<span class="${i === cur && S.winner < 0 ? 'on' : ''}"><i style="background:${PCOL[i]}"></i>${esc(p.n)} <small>${S.pos[i]}${S.skip[i] ? ' · 💤' + S.skip[i] : ''}</small></span>`).join('')}</div>
       <div class="bw" id="bw"><svg class="path" id="ocPath"></svg><div class="bd">${grid.map(n => { if (!n) return '<div></div>'; const k = SP[n]; return `<div class="c ${k ? 'sp' : ''} ${n === N ? 'goal' : ''}" data-n="${n}" style="--cb:${tint(n)}" title="${k ? NAMES[k] : ''}"><b>${n}</b>${k ? I[k] : ''}${n === 1 ? '<em>SALIDA</em>' : n === N ? '<em>META</em>' : ''}</div>`; }).join('')}</div><svg class="arrows" id="ocArr"></svg>
       ${S.players.map((p, i) => `<div class="tk" id="tk${i}" style="background:${PCOL[i]}">${p.n === BOT ? 'IQ' : esc(p.n[0].toUpperCase())}</div>`).join('')}</div>
-      <div class="foot"><div class="msg" id="ocMsg"></div><button class="die" id="die" aria-label="Tirar el dado" ${mine && S.winner < 0 && !busy ? '' : 'disabled'}>${Array(9).fill('<i></i>').join('')}</button></div>
+      <div class="foot"><div class="msg" id="ocMsg"></div><button class="die" id="die" aria-label="Tirar el dado" ${mine && S.winner < 0 && !busy ? '' : 'disabled'}><div class="cube" id="cube">${[1, 2, 3, 4, 5, 6].map(n => `<div class="f f${n}">${Array(9).fill(0).map((_, k) => `<i class="${PIP[n].includes(k) ? 'on' : ''}"></i>`).join('')}</div>`).join('')}</div></button></div>
       <div class="seg" style="width:min(460px,100%)">${S.winner >= 0 ? '<button class="btn" data-again>Otra partida</button>' : ''}<button class="btn ghost sm" data-legend>📖 Casillas</button><button class="btn ghost sm" data-menu>Menú</button></div><p class="note" style="margin:0">Toca dos veces una casilla con dibujo para saber qué pasa.</p>`;
     drawPath(); S.pos.forEach((p, i) => place(i, p, false)); face(S.last?.roll || 1);
     say(S.winner >= 0 ? `🎉 ¡${S.players[S.winner].n} gana la Oca de fiesta!` : S.last ? S.last.txt + (mine ? ' · Te toca.' : '') : mine ? 'Te toca: toca el dado para empezar.' : `Turno de ${S.players[cur].n}.`);
   }
   const say = t => { const m = box.querySelector('#ocMsg'); if (m) m.textContent = t; };
-  function face(n) { const on = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n]; box.querySelectorAll('#die i').forEach((d, k) => d.classList.toggle('on', on.includes(k))); }
+  let rx = 0, ry = 0; // dado 3D: gira hasta enseñar la cara n
+  const ROT = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
+  function face(n, spin) {
+    const c = box.querySelector('#cube'); if (!c) return; const [x, y] = ROT[n];
+    if (spin) { rx += 720 + (Math.random() < .5 ? 360 : 0); ry += 720; rx = rx - (rx % 360) + x; ry = ry - (ry % 360) + y; c.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`; }
+    else { rx = x; ry = y; c.style.transition = 'none'; c.style.transform = `rotateX(${x - 12}deg) rotateY(${y + 18}deg)`; void c.offsetWidth; c.style.transition = ''; }
+  }
   const ctr = n => { const e = box.querySelector(`.c[data-n="${n}"]`); return e ? [e.offsetLeft + e.offsetWidth / 2, e.offsetTop + e.offsetHeight / 2, e.offsetWidth] : [0, 0, 0]; };
   function drawPath() { // camino: una cinta que une las casillas en orden + flechitas de dirección
     const P = box.querySelector('#ocPath'), A = box.querySelector('#ocArr'); if (!P) return;
@@ -155,22 +187,63 @@ export function mount(root, api) {
   function animate(i, path, end, done) {
     let k = 0; const step = () => {
       if (k < path.length) { S.pos[i] = path[k++]; place(i, S.pos[i]); api.sound('tap'); setTimeout(step, 190); }
-      else { if (end !== S.pos[i]) { setTimeout(() => { S.pos[i] = end; place(i, end); api.sound(end > path[path.length - 1] ? 'star' : 'bump'); setTimeout(done, 420); }, 260); } else setTimeout(done, 200); }
+      else { hablar(FRASE[SP[S.pos[i]]], api.soundOn()); if (end !== S.pos[i]) { setTimeout(() => { S.pos[i] = end; place(i, end); api.sound(end > path[path.length - 1] ? 'star' : 'bump'); setTimeout(done, 420); }, 260); } else setTimeout(done, 200); }
     }; step();
   }
   /* ---------- un turno ---------- */
   function roll() {
     if (busy || S.winner >= 0) return; busy = true; const i = S.turn, from = S.pos[i], n = 1 + Math.random() * 6 | 0, m = move(from, n);
-    const d = box.querySelector('#die'); d.disabled = true; d.classList.remove('roll'); void d.offsetWidth; d.classList.add('roll');
-    let f = 0; const spin = setInterval(() => face(1 + Math.random() * 6 | 0), 70);
-    setTimeout(() => { clearInterval(spin); face(n); api.sound('drop');
+    const d = box.querySelector('#die'); d.disabled = true; face(n, true); api.sound('slide');
+    setTimeout(() => { api.sound('drop');
       const isMe = mode === 'bot' ? i === 0 : S.players[i].n === me();
       if (isMe) { st.rolls++; st.sum += n; if (n === 6) st.sixes++; const k = m.ev.kind; if (k === 'oca') st.ocas++; if (k === 'puente' || k === 'dado') st.jumps++; if (m.ev.skip) { st.traps++; st.lost += m.ev.skip; } if (k === 'laberinto' || k === 'globo') { st.traps++; st.backs++; } }
       const txt = text(S.players[i].n, n, m);
+      if (isMe) return arrastrar(i, n, from, m, txt); // la ficha la mueve la jugadora, no la app
       say(txt);
       animate(i, m.path, m.end, () => commit(i, n, from, m, txt));
-    }, 600);
+    }, 1000);
   }
+
+  /* ---------- tu ficha: la coges y la llevas tú ---------- */
+  let DR = null;
+  function arrastrar(i, n, from, m, txt) {
+    const land = m.path[m.path.length - 1], pasos = [land]; if (m.end !== land) pasos.push(m.end);
+    DR = { i, n, from, m, txt, pasos, k: 0, fallos: 0 };
+    say(`Has sacado un ${n}${m.ev.bounce ? ' (llegas a la meta y rebotas)' : ''}: coge tu ficha y llévala a su casilla.`);
+    marca();
+  }
+  function marca() {
+    box.querySelectorAll('.c.tgt').forEach(e => e.classList.remove('tgt'));
+    const t = box.querySelector('#tk' + DR.i); t?.classList.add('grab');
+    if (DR.k > 0 || DR.fallos > 0) box.querySelector(`.c[data-n="${DR.pasos[DR.k]}"]`)?.classList.add('tgt'); // ayuda: se ilumina tras un fallo o en los saltos
+  }
+  function soltar(n) {
+    const dest = DR.pasos[DR.k], t = box.querySelector('#tk' + DR.i);
+    if (n === dest) {
+      S.pos[DR.i] = dest; place(DR.i, dest); api.sound('click'); if (DR.k === 0) hablar(FRASE[SP[dest]], api.soundOn()); DR.k++;
+      if (DR.k < DR.pasos.length) { const k = DR.m.ev.kind; api.sound(DR.m.end > dest ? 'star' : 'bump');
+        say(({ oca: '¡De oca a oca y tiro porque me toca! ', puente: '¡De puente a puente! ', dado: '¡De dado a dado! ', laberinto: '¡Uy, el laberinto! Vuelves atrás: ', globo: '¡El globo se escapa! Vuelves a la salida: ' })[k] + `lleva tu ficha a la casilla ${DR.pasos[DR.k]}.`); marca(); return; }
+      t?.classList.remove('grab'); box.querySelectorAll('.c.tgt').forEach(e => e.classList.remove('tgt'));
+      const d = DR; DR = null; say(d.txt); setTimeout(() => commit(d.i, d.n, d.from, d.m, d.txt), 350);
+    } else {
+      DR.fallos++; api.sound('bump'); place(DR.i, S.pos[DR.i]);
+      say(DR.k === 0 ? `Esa no es: cuenta ${DR.n} casilla${DR.n > 1 ? 's' : ''} desde la ${S.pos[DR.i]}. Te la marco.` : `Esa no es: tienes que ir a la casilla ${DR.pasos[DR.k]}.`); marca();
+    }
+  }
+  let G = null;
+  box.addEventListener('pointerdown', e => {
+    if (!DR) return; const t = e.target.closest('#tk' + DR.i); if (!t) return; e.preventDefault();
+    const bw = box.querySelector('#bw'); try { bw.setPointerCapture(e.pointerId); } catch {}
+    G = { t, bw, over: null }; t.classList.add('drag'); t.style.pointerEvents = 'none'; api.sound('pick');
+  });
+  box.addEventListener('pointermove', e => {
+    if (!G) return; const r = G.bw.getBoundingClientRect(); G.t.style.left = (e.clientX - r.left) + 'px'; G.t.style.top = (e.clientY - r.top) + 'px';
+    const c = document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest?.('.c[data-n]')).find(Boolean);
+    if (c !== G.over) { G.over?.classList.remove('over'); G.over = c; c?.classList.add('over'); }
+  });
+  const fin = () => { if (!G) return; const g = G; G = null; g.over?.classList.remove('over'); g.t.classList.remove('drag'); g.t.style.pointerEvents = '';
+    if (g.over) soltar(+g.over.dataset.n); else place(DR.i, S.pos[DR.i], false); };
+  box.addEventListener('pointerup', fin); box.addEventListener('pointercancel', fin);
   function commit(i, n, from, m, txt) {
     S.pos[i] = m.end; S.seq++; S.last = { who: i, roll: n, from, path: m.path, end: m.end, txt };
     if (m.end === N) S.winner = i;
@@ -200,7 +273,7 @@ export function mount(root, api) {
     document.getElementById('ocLeg2').onclick = legend;
   }
   function legend() {
-    api.modal(`<h2>Las casillas de la Oca</h2><p class="note" style="text-align:left;margin:0">Toca una para ver qué pasa si caes en ella.</p><div class="leg">${Object.keys(INFO).map(k => `<button data-inf="${k}"><img src="${IMGF[k]}" alt=""><span><b>${NAMES[k]} · ${INFO[k].n.length > 12 ? 'varias' : INFO[k].n}</b><small>${INFO[k].good ? 'Te ayuda' : 'Te fastidia'}</small></span></button>`).join('')}</div><div class="acts"><button class="btn" data-close>Cerrar</button></div>`);
+    api.modal(`<h2>Las casillas de la Oca</h2><p class="note" style="text-align:left;margin:0">Toca una para ver qué pasa si caes en ella.</p><div class="leg">${Object.keys(INFO).map(k => `<button data-inf="${k}"><img src="${IMGF[k]}" alt=""><span><b>${NAMES[k]} · ${INFO[k].n.length > 12 ? 'varias' : INFO[k].n}</b><small>${INFO[k].good ? '👍' : '👎'} ${QUE[k]}</small></span></button>`).join('')}</div><div class="acts"><button class="btn" data-close>Cerrar</button></div>`);
     document.querySelectorAll('[data-inf]').forEach(b => b.onclick = () => info(b.dataset.inf));
   }
   let lastTap = { n: 0, t: 0 };
@@ -254,7 +327,7 @@ export function mount(root, api) {
   box.addEventListener('click', async e => {
     const t = e.target.closest('#die,[data-bot],[data-new],[data-join],[data-start],[data-again],[data-menu],[data-legend]'); if (!t) return;
     if ('legend' in t.dataset) return legend();
-    if (t.id === 'die') { if (!t.disabled) roll(); }
+    if (t.id === 'die') { if (!t.disabled) { try { if (!hablar.ok) { hablar.ok = 1; speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } } catch {} roll(); } }
     else if ('bot' in t.dataset) { mode = 'bot'; S = fresh([{ n: me() }, { n: BOT }]); st = newStats(); api.clearReport(); render(); }
     else if ('new' in t.dataset) create();
     else if ('join' in t.dataset) join();
@@ -263,6 +336,7 @@ export function mount(root, api) {
     else if ('again' in t.dataset) { api.clearReport(); st = newStats(); if (mode === 'bot') { S = fresh(S.players); render(); } else { S = fresh(S.players); seen = 0; await push(); render(); } }
   });
   const onR = () => { if (S && box.querySelector('#bw')) { drawPath(); S.pos.forEach((p, i) => place(i, p, false)); } }; addEventListener('resize', onR);
+  if (location.hostname === 'localhost') window.__oca = () => ({ S, DR }); // solo para pruebas
   menu();
-  return { busy: () => !!(S && S.winner < 0 && st && st.rolls > 0), unmount() { if (unsub) unsub(); clearTimeout(botT); removeEventListener('resize', onR); } };
+  return { busy: () => !!(S && S.winner < 0 && st && st.rolls > 0), unmount() { try { speechSynthesis.cancel(); } catch {} if (unsub) unsub(); clearTimeout(botT); removeEventListener('resize', onR); } };
 }

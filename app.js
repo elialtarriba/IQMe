@@ -445,7 +445,7 @@ addEventListener('online', async () => { if (store.cloud) return; await store.in
 addEventListener('offline', () => { if (store.where === 'firebase' || store.cloud) { store.cloud = false; store.offline = true; offBadge(); toast('📴 Sin conexión: sigue jugando, lo subiré después'); } });
 navigator.serviceWorker?.addEventListener('controllerchange', offBadge);
 addEventListener('offline', offBadge); addEventListener('online', () => setTimeout(offBadge, 50));
-if ('serviceWorker' in navigator && /github\.io$|^localhost$|^127\./.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && /github\.io$|^localhost$|^127\./.test(location.hostname)) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
 (async () => {
   const last = ls.get('iqme.last', null); if (last) $('#lname').value = last.name;
   $('#lname').addEventListener('input', () => { $('#lpw2L').classList.add('hide'); $('#lpw2').value = ''; }); // la contraseña de administradora solo aparece tras un PIN correcto

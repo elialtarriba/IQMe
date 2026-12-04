@@ -160,6 +160,7 @@ const state = { me: null, custom: ls.get('iqme.custom', null) || { ...DEF_CUSTOM
 setSkin(state.skin);
 
 /* ---------- JUEGOS ---------- */
+const VERSION = 'V2'; // versión de la app: se ve en el inicio
 const GAMES = [
   { id: 'park', short: 'Saca el coche rojo', name: 'Atasco', sub: 'Saca tu coche rojo del parking', tag: 'Pensar', c: '#2ec4b6', mod: './park.js' },
   { id: 'c4', short: 'Máquina, móvil u online', name: '4 en raya', sub: 'Contra la máquina, en el móvil o online', tag: 'Divertirse', c: '#2a5bd7', mod: './c4.js' },
@@ -184,7 +185,7 @@ async function loadTheme() { const t = await within(api.getProg('theme'), 2500, 
 const within = (p, ms, d) => Promise.race([Promise.resolve(p).catch(() => d), new Promise(r => setTimeout(() => r(d), ms))]); // si la nube tarda, seguimos sin esperar
 async function goHome() {
   if (state.game?.unmount) state.game.unmount(); state.game = null; state.report = null;
-  offBadge(); $('#hello').textContent = '¡Hola, ' + state.me.name + '!'; showSaying(false); show('home');
+  offBadge(); $('#hello').textContent = '¡Hola, ' + state.me.name + '!'; $('#ver').textContent = VERSION; showSaying(false); show('home');
   const n = ls.get('iqme.r.' + state.me.k, []).length; // número rápido; luego se actualiza desde la nube
   const img = { park: IQI('icono-atasco.webp'), c4: IQI('icono-4enraya.webp'), oca: IQI('icono-oca.webp'), parejas: IQI('icono-parejas.webp'), stroop: IQI('icono-colores.webp'), reflex: IQI('icono-reflejos.webp'), sudoku: IQI('icono-sudoku.webp'), pelotas: IQI('icono-pelotas.webp'), solitario: IQI('icono-solitario.webp'), parchis: IQI('icono-parchis.webp') };
   const order = ls.get('iqme.order.' + state.me.k, null) || [];
@@ -237,6 +238,7 @@ function loadImgs(id) { // las imágenes de cada juego solo se descargan al abri
   return imgDone[id] = imgDone[id] || new Promise(r => { const sc = document.createElement('script'); sc.src = `imagenes-${id}.js`; sc.onload = r; sc.onerror = () => { delete imgDone[id]; r(); }; document.head.appendChild(sc); });
 }
 async function openGame(id) {
+  active();
   const g = GAMES.find(x => x.id === id);
   show('game'); $('#gtitle').textContent = g.name; $('#gbody').innerHTML = '<div class="empty">Abriendo el juego…</div>';
   setReady(null);
@@ -391,7 +393,7 @@ $('#lform').addEventListener('submit', async e => {
     }
     const isNew = !!p.isNew; delete p.isNew; delete p.pw; p.lastSeen = Date.now();
     $('#linvL').classList.add('hide'); $('#lfirst').classList.add('hide'); $('#linv').value = ''; $('#lpw2L').classList.add('hide'); $('#lpw2').value = ''; $('#lmsg').textContent = '';
-    state.me = { name: p.name, k, admin: k === ADMIN.k }; ls.set('iqme.last', { name: p.name, k });
+    state.me = { name: p.name, k, admin: k === ADMIN.k }; ls.set('iqme.last', { name: p.name, k }); active();
     await building(p.name, isNew, async () => { await store.setP(k, p); await store.setSecret(k, { name: p.name, pw: pass }).catch(() => {}); await loadTheme(); });
     sound('win'); goHome(); if (isNew) toast(k === ADMIN.k ? '👑 ¡Bienvenida, administradora!' : '¡Ya está! Bienvenida/o a IQMe, ' + p.name);
   } catch (err) { $('#lmsg').textContent = 'No he podido entrar: ' + (err.message || err.code || 'error'); }
@@ -416,7 +418,11 @@ $('#gback').onclick = () => {
 $('#ghelp').onclick = showHelp;
 $('#grep').onclick = () => state.report && showReport(state.report);
 $('#snd').onclick = () => { state.sound = !state.sound; ls.set('iqme.sound', state.sound); $('#snd').classList.toggle('on', state.sound); sound('tap'); };
-$('#logout').onclick = () => { ls.set('iqme.last', null); state.me = null; $('#lpass').value = ''; show('login'); };
+const DOS_DIAS = 2 * 24 * 3600 * 1000; // sin jugar 2 días seguidos: se cierra la sesión sola
+const active = () => ls.set('iqme.act', Date.now());
+function logout() { ls.set('iqme.last', null); state.me = null; $('#lpass').value = ''; $('#lpw2L').classList.add('hide'); $('#lpw2').value = ''; show('login'); }
+$('#logout').onclick = logout;
+$('#outB').onclick = () => { modal(`<div style="text-align:center"><div style="font-size:42px">👋</div><h2>¿Cerrar sesión?</h2><p class="note">Para volver a entrar necesitarás tu PIN${state.me?.admin ? ' y tu contraseña' : ''}.</p><div class="acts"><button class="btn" data-close id="outY">Sí, salir</button><button class="btn ghost" data-close>Cancelar</button></div></div>`); $('#outY').onclick = logout; };
 
 function netIcon(off) { return `<svg viewBox="0 0 24 24"><g fill="currentColor"><rect x="3" y="15" width="3.4" height="5" rx="1"/><rect x="8" y="11.5" width="3.4" height="8.5" rx="1"/><rect x="13" y="8" width="3.4" height="12" rx="1"/><rect x="18" y="4" width="3.4" height="16" rx="1"/></g>${off ? '<path d="M3 3l18 18" stroke="#d6453d" stroke-width="2.6" stroke-linecap="round"/>' : ''}</svg>`; }
 function pendCount() { const p = ls.get('iqme.pend', null) || {}; let n = 0; for (const o of Object.values(p.prog || {})) n += Object.keys(o).length; for (const o of Object.values(p.reps || {})) n += o.length; return n; }
@@ -446,6 +452,8 @@ if ('serviceWorker' in navigator && /github\.io$|^localhost$|^127\./.test(locati
   await store.init();
   $('#lstore').textContent = store.cloud ? 'Tus partidas se guardarán en la nube de IQMe.' : store.offline ? '📴 Sin conexión: puedes jugar igual. Se guardará en el móvil y se subirá a la nube cuando vuelva internet.' : 'Modo sin conexión: se guardará solo en este dispositivo.';
   offBadge();
-  if (last && last.k !== ADMIN.k) { const p = (await within(store.getP(last.k), 4000, null)) || ls.get('iqme.p.' + last.k, null); if (p && !p.blocked) { state.me = { ...last, admin: last.k === ADMIN.k }; p.lastSeen = Date.now(); store.setP(last.k, p).catch(() => {}); await loadTheme(); return goHome(); } }
+  const idle = Date.now() - ls.get('iqme.act', Date.now());
+  if (last && idle > DOS_DIAS) { ls.set('iqme.last', null); $('#lmsg').textContent = 'Han pasado 2 días sin jugar: vuelve a entrar con tu PIN.'; }
+  else if (last) { const p = (await within(store.getP(last.k), 4000, null)) || ls.get('iqme.p.' + last.k, null); if (p && !p.blocked) { state.me = { ...last, admin: last.k === ADMIN.k }; p.lastSeen = Date.now(); store.setP(last.k, p).catch(() => {}); await loadTheme(); return goHome(); } }
   show('login');
 })();

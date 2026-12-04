@@ -188,7 +188,7 @@ html[data-skin=arcade] #wait h2{font-size:15px;line-height:1.5}
 </section>
 
 <section id="home" class="scr hide">
-  <header class="hero"><button class="netb" id="netB" aria-label="Conexión"></button><img src="icon.webp" alt="IQMe"><h1 id="hello">Hola</h1><button class="saying" id="saying" aria-label="Otro dicho"><span id="sayT"></span><small>toca para otro dicho</small></button></header>
+  <header class="hero"><span class="ver" id="ver">V2</span><button class="outb" id="outB" aria-label="Cerrar sesión"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 8l-4 4 4 4M5 12h10"/></svg>Salir</button><button class="netb" id="netB" aria-label="Conexión"></button><img src="icon.webp" alt="IQMe"><h1 id="hello">Hola</h1><button class="saying" id="saying" aria-label="Otro dicho"><span id="sayT"></span><small>toca para otro dicho</small></button></header>
   <div class="list" id="glist"></div>
 </section>
 
@@ -308,6 +308,8 @@ html[data-skin=arcade] .verdict{font-size:13px;line-height:1.6}
 .acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:800;z-index:60;box-shadow:0 8px 20px #0005;max-width:90vw;text-align:center}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:40}
+.ver{position:absolute;top:8px;left:0;background:var(--acc);color:var(--onacc);font:800 14px var(--fh);padding:4px 11px;border-radius:99px;box-shadow:0 3px 0 color-mix(in srgb,var(--acc) 60%,#000)}
+.outb{position:absolute;top:44px;left:0;display:flex;align-items:center;gap:4px;background:var(--card);border:2px solid var(--line);border-radius:99px;padding:3px 10px 3px 7px;font:800 13px var(--fh);color:var(--ink);box-shadow:0 2px 0 var(--line)}.outb svg{width:16px;height:16px;color:var(--acc)}
 .netb{position:absolute;top:0;right:0;width:48px;height:48px;border-radius:16px;background:var(--card);border:2px solid var(--line);box-shadow:0 3px 0 var(--line);display:grid;place-items:center;color:var(--acc)}
 .netb svg{width:26px;height:26px}.netb i{position:absolute;right:5px;bottom:5px;width:11px;height:11px;border-radius:50%;border:2px solid var(--card)}
 .netb.ok i{background:#2fa84f}.netb.wait i{background:#e0a020}.netb.off{color:#a3968a}.netb.off i{background:#d6453d}

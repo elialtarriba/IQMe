@@ -36,6 +36,8 @@ const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2
 export function mount(root, api) {
   root.innerHTML = `<style>
   .pk{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 8px calc(12px + env(safe-area-inset-bottom));touch-action:manipulation;user-select:none;-webkit-user-select:none}
+  .pk .pkm{width:min(460px,100%);overflow:auto;display:grid;gap:12px;align-content:start;padding-bottom:6px}.pk.inmenu>:not(.pkm){display:none!important}
+  .pk .opt{background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--sh);display:grid;gap:8px}.pk .opt h3{font-size:19px;margin:0}.pk .opt p{margin:0;color:var(--soft);font-size:14.5px}
   .pk .hud{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
   .pk .pill{background:var(--card);border:2px solid var(--line);border-radius:99px;padding:4px 11px;font-weight:800;font-size:14px;white-space:nowrap}
   .pk .pill.lv{background:var(--acc);color:var(--onacc);border-color:transparent;cursor:pointer}
@@ -56,11 +58,11 @@ export function mount(root, api) {
   .pk .bar .btn{font-size:13.5px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;min-height:56px}.pk .bar .btn svg{width:22px;height:22px;color:var(--acc)}
   .lvgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0}
   .lvgrid button{aspect-ratio:1;border-radius:16px;background:var(--bg2,#f3e6cf);font-family:var(--fh);font-size:20px;display:grid;place-items:center;line-height:1;padding:4px;border:2px solid var(--line)}
-  .lvgrid button small{font-size:11px;color:#e0a100;letter-spacing:-1px}.lvgrid button.cur{outline:3px solid var(--acc)}.lvgrid button[disabled]{opacity:.35}
+  .lvgrid button small{font-size:11px;color:#e0a100;letter-spacing:-1px}.lvgrid button.done{background:#fff1c9;border-color:#e3bd5c}.lvgrid button.cur{outline:3px solid var(--acc)}.lvgrid button[disabled]{opacity:.35}
   .pkw{text-align:center}.pkw .stars{font-size:46px;letter-spacing:6px;color:#ffc400;text-shadow:0 3px 0 #b88a00}
   .pkw .st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.pkw .st div{background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:6px}.pkw .st b{display:block;font:800 22px var(--fh);color:var(--acc)}.pkw .st small{font-weight:800;color:var(--soft);font-size:12px}
   .pkw .rec{display:inline-block;background:#fff1c9;border:2px solid #e3bd5c;border-radius:99px;padding:4px 14px;font-weight:800;margin:4px 0}
-  </style><div class="pk"><div class="hud"><span class="pill lv" id="pkLv"></span><span class="pill" id="pkT">⏱ 0:00</span><span class="pill" id="pkMv"></span></div>
+  </style><div class="pk"><div class="pkm hide" id="pkM"></div><div class="hud"><span class="pill lv" id="pkLv"></span><span class="pill" id="pkT">⏱ 0:00</span><span class="pill" id="pkMv"></span></div>
     <div class="stage" id="pkS"><div class="frame"><div class="lot" id="pkL"></div><div class="exit">➜</div></div></div>
     <div class="bar"><button class="btn ghost" data-a="undo">${I('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>')}Deshacer</button><button class="btn ghost" data-a="reset">${I('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>')}Reiniciar</button><button class="btn ghost" data-a="hint">${I('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>')}Pista</button><button class="btn ghost" data-a="lv">${I('<path d="M4 20V14M10 20V9M16 20V4"/>')}Niveles</button></div></div>`;
   function I(p) { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`; }
@@ -113,18 +115,22 @@ export function mount(root, api) {
   /* ---------- botones ---------- */
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-a],#pkLv'); if (!b) return;
-    if (b.id === 'pkLv' || b.dataset.a === 'lv') return levels();
+    if (b.id === 'pkLv' || b.dataset.a === 'lv') { if (moves && !won) return api.modal(`<div style="text-align:center"><h2>¿Cambiar de nivel?</h2><p class="note">Si sales, esta partida no cuenta.</p><div class="acts"><button class="btn" data-close>Seguir jugando</button><button class="btn ghost" data-close id="pkGo">Ir a niveles</button></div></div>`), document.getElementById('pkGo').addEventListener('click', levels); return levels(); }
     if (won) return;
     if (b.dataset.a === 'undo') { const h = hist.pop(); if (!h) return api.toast('No hay nada que deshacer'); pos[h[0]] = h[1]; place(h[0]); moves = Math.max(0, moves - 1); undos++; api.sound('slide'); hud(); }
     else if (b.dataset.a === 'reset') { if (!moves) return; pos = start.slice(); hist = []; moves = 0; resets++; cars.forEach((_, i) => place(i)); api.sound('bump'); hud(); }
     else if (b.dataset.a === 'hint') { const sol = solve(cars, pos); if (!sol || !sol.length) return; const [i, p] = sol[0]; hints++; const v = els[i]; v.classList.remove('hint'); void v.offsetWidth; v.classList.add('hint');
       const c = cars[i]; api.toast(`Pista: mueve este ${c.L === 3 ? 'camión' : 'coche'} hacia ${c.h ? (p > pos[i] ? 'la derecha' : 'la izquierda') : (p > pos[i] ? 'abajo' : 'arriba')}`); }
   });
-  function levels() {
-    const mx = prog.max || 0;
-    api.modal(`<h2>Elige nivel</h2><p class="note" style="text-align:left">Cuanto más nivel, más coches. Se abren a medida que los superas.</p>${TIERS.map(T => `<h3 style="margin:12px 0 0">${T.t === 'Fácil' ? '🟢' : T.t === 'Intermedio' ? '🟠' : '🔴'} ${T.t} <small style="color:var(--soft);font-weight:700">· niveles ${T.from + 1}–${T.to + 1}</small></h3><div class="lvgrid">${LEVELS.slice(T.from, T.to + 1).map((_, j) => { const n = T.from + j; return `<button data-close data-lv="${n}" class="${n === level ? 'cur' : ''}" ${n > mx ? 'disabled' : ''}>${n + 1}<small>${'★'.repeat(prog.stars[n + 1] || 0)}</small></button>`; }).join('')}</div>`).join('')}<div class="acts"><button class="btn ghost" data-close>Cerrar</button></div>`);
-    document.querySelectorAll('#sheet [data-lv]').forEach(b => b.addEventListener('click', () => load(+b.dataset.lv)));
+  function levels() { // pantalla de elegir nivel (al entrar y con el botón Niveles)
+    clearInterval(tick); won = false; moves = 0; api.clearReport();
+    const nx = Math.min(prog.max || 0, LEVELS.length - 1), box = $('#pkM'); root.querySelector('.pk').classList.add('inmenu'); box.classList.remove('hide');
+    box.innerHTML = `<div class="opt"><h3>▶️ Seguir jugando</h3><p>Te toca el nivel ${nx + 1} · ${tierOf(nx).t}.</p><button class="btn" data-lv="${nx}">Jugar nivel ${nx + 1}</button></div>` +
+      TIERS.map(T => `<div class="opt"><h3>${T.t === 'Fácil' ? '🟢' : T.t === 'Intermedio' ? '🟠' : '🔴'} ${T.t} <small style="color:var(--soft);font-weight:700;font-size:13px">· ${T.t === 'Fácil' ? '5 a 7 coches' : T.t === 'Intermedio' ? '8 a 10 coches' : '11 a 13 coches'}</small></h3><div class="lvgrid">${LEVELS.slice(T.from, T.to + 1).map((_, j) => { const n = T.from + j; return `<button data-lv="${n}" class="${prog.stars[n + 1] ? 'done' : ''}">${n + 1}<small>${'★'.repeat(prog.stars[n + 1] || 0)}</small></button>`; }).join('')}</div></div>`).join('') +
+      '<p class="note">Puedes jugar el nivel que quieras. Las estrellas marcan los que ya has superado.</p>';
+    box.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => { if (!b.disabled) play(+b.dataset.lv); }));
   }
+  function play(n) { $('#pkM').classList.add('hide'); root.querySelector('.pk').classList.remove('inmenu'); requestAnimationFrame(() => load(n)); }
 
   /* ---------- ¡fuera! ---------- */
   function win() {
@@ -141,16 +147,16 @@ export function mount(root, api) {
           ${rec && prevT ? `<div class="rec">🏆 ¡Récord de tiempo en el nivel ${k}!</div>` : ''}
           <div class="st"><div><b>${mmss(secs)}</b><small>tiempo</small></div><div><b>${moves}</b><small>movimientos</small></div><div><b>${opt}</b><small>mínimo</small></div></div>
           <p class="note">${stars === 3 ? '¡Con el mínimo de movimientos, perfecto!' : `Con ${opt} movimientos se puede. ¿Lo intentas otra vez?`}</p>
-          <div class="acts">${k < LEVELS.length ? '<button class="btn" data-close id="pkNext">Siguiente nivel</button>' : ''}<button class="btn ghost" data-close id="pkAgain">Volver a jugar</button></div>
+          <div class="acts">${k < LEVELS.length ? '<button class="btn" data-close id="pkNext">Siguiente nivel</button>' : ''}<button class="btn ghost" data-close id="pkAgain">Volver a jugar</button><button class="btn ghost" data-close id="pkLevels">Niveles</button></div>
           <p class="note">💡 La bombilla de arriba brilla: el psicólogo ya tiene tu informe.</p></div>`);
         document.getElementById('pkNext')?.addEventListener('click', () => load(level + 1));
-        document.getElementById('pkAgain').addEventListener('click', () => load(level));
+        document.getElementById('pkAgain').addEventListener('click', () => load(level)); document.getElementById('pkLevels').addEventListener('click', levels);
       }, 1600);
     }, 1000);
   }
 
   const onR = () => { if (cars) { size(); cars.forEach((_, i) => place(i, false)); } }; addEventListener('resize', onR);
   if (location.hostname === 'localhost') window.__pk = { solve: async () => { for (const [i, p] of solve(cars, pos)) { startClock(); hist.push([i, pos[i]]); pos[i] = p; place(i); moves++; hud(); await new Promise(r => setTimeout(r, 300)); } win(); } };
-  (async () => { prog = Object.assign({ stars: {}, best: {}, time: {} }, await api.wait(Promise.race([api.getProg('park2'), new Promise(r => setTimeout(() => r({}), 4000))]), 'Cargando tus niveles…')); requestAnimationFrame(() => load(Math.min(prog.max || 0, LEVELS.length - 1))); })();
+  (async () => { prog = Object.assign({ stars: {}, best: {}, time: {} }, await api.wait(Promise.race([api.getProg('park2'), new Promise(r => setTimeout(() => r({}), 4000))]), 'Cargando tus niveles…')); levels(); })();
   return { busy: () => moves > 0 && !won, unmount() { clearInterval(tick); removeEventListener('resize', onR); } };
 }

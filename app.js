@@ -231,7 +231,7 @@ function waitFor(p, text = 'Cargando…', delay = 450) {
   hgN++; const t = setTimeout(() => { $('#hgwT').textContent = text; $('#hgw').classList.remove('hide'); }, delay);
   return Promise.resolve(p).finally(() => { clearTimeout(t); if (--hgN <= 0) { hgN = 0; $('#hgw').classList.add('hide'); } });
 }
-const IMGPACK = { solitario: 1, pelotas: 1, parejas: 1, oca: 1, parchis: 1 }, imgDone = {};
+const IMGPACK = { park: 1, solitario: 1, pelotas: 1, parejas: 1, oca: 1, parchis: 1 }, imgDone = {};
 function loadImgs(id) { // las imágenes de cada juego solo se descargan al abrirlo
   if (!IMGPACK[id]) return Promise.resolve();
   return imgDone[id] = imgDone[id] || new Promise(r => { const sc = document.createElement('script'); sc.src = `imagenes-${id}.js`; sc.onload = r; sc.onerror = () => { delete imgDone[id]; r(); }; document.head.appendChild(sc); });

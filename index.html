@@ -41,6 +41,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc4);outline-o
 .hero .lb .le{font-size:22cqw;line-height:1}
 .hero .lb .lm{font:800 11cqw/1.15 var(--fh);color:#1d6b73;text-decoration:none;border-bottom:2px dashed #e2a53a;word-break:break-all}
 .hero .lb small{font:700 8cqw/1.1 var(--fb);color:#8a6c4d}
+.hero .htop{width:100%;display:flex;align-items:center;gap:8px;margin:0 0 2px}
+.hero .htop .sp{flex:1}
+.hero .htop .ver,.hero .htop .outb,.hero .htop .netb{position:static;height:40px;box-sizing:border-box;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;margin:0;transition:transform .1s,box-shadow .1s}
+.hero .htop .ver{min-width:48px;padding:0 12px;font:800 15px var(--fh);letter-spacing:.5px;border:2px solid color-mix(in srgb,var(--acc) 70%,#000);box-shadow:0 3px 0 color-mix(in srgb,var(--acc) 55%,#000)}
+.hero .htop .outb{padding:0 13px 0 10px;gap:6px;font:800 14px var(--fh);box-shadow:0 3px 0 var(--line)}
+.hero .htop .outb svg{width:18px;height:18px}
+.hero .htop .netb{width:40px;padding:0;box-shadow:0 3px 0 var(--line)}
+.hero .htop .netb svg{width:22px;height:22px}.hero .htop .netb i{right:3px;bottom:3px;width:10px;height:10px}
+.hero .htop .outb:active,.hero .htop .netb:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
 </style>
 </head>
 <body>
@@ -88,7 +97,7 @@ html[data-skin=arcade] .btn{border-radius:0;font-size:11px;box-shadow:4px 4px 0 
 </svg></div></div>
   <h2>Se está cargando tu usuario…</h2><p class="note" style="margin:0">Un momento, IQMe se está preparando.</p>
 </section>
-<section id="login" class="scr hide" style="position:relative"><span class="ver" id="verL" style="top:14px;left:14px">V5</span>
+<section id="login" class="scr hide" style="position:relative"><span class="ver" id="verL" style="top:14px;left:14px">V6</span>
   <img class="logo" src="icon.webp" alt="IQMe">
   <form class="lbox" id="lform" autocomplete="off">
     <h1>¡Hola! ¿Quién juega?</h1>
@@ -198,7 +207,7 @@ html[data-skin=arcade] #wait h2{font-size:15px;line-height:1.5}
 </section>
 
 <section id="home" class="scr hide">
-  <header class="hero"><span class="ver" id="ver">V5</span><button class="outb" id="outB" aria-label="Cerrar sesión"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 8l-4 4 4 4M5 12h10"/></svg>Salir</button><button class="netb" id="netB" aria-label="Conexión"></button><div class="lgo" id="lgo" role="button" aria-label="Logo de IQMe: toca para darle la vuelta"><div class="lgi"><img class="lf" src="icon.webp" alt="IQMe"><div class="lb"><span class="le">✉️</span><a href="mailto:elialtarriba@gmail.com?subject=IQMe" class="lm">elialtarriba<br>@gmail.com</a><small>toca para escribirme</small></div></div></div><h1 id="hello">Hola</h1><button class="saying" id="saying" aria-label="Otro dicho"><span id="sayT"></span><small>toca para otro dicho</small></button></header>
+  <header class="hero"><div class="htop"><span class="ver" id="ver">V6</span><span class="sp"></span><button class="outb" id="outB" aria-label="Cerrar sesión"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 8l-4 4 4 4M5 12h10"/></svg>Salir</button><button class="netb" id="netB" aria-label="Conexión"></button></div><div class="lgo" id="lgo" role="button" aria-label="Logo de IQMe: toca para darle la vuelta"><div class="lgi"><img class="lf" src="icon.webp" alt="IQMe"><div class="lb"><span class="le">✉️</span><a href="mailto:elialtarriba@gmail.com?subject=IQMe" class="lm">elialtarriba<br>@gmail.com</a><small>toca para escribirme</small></div></div></div><h1 id="hello">Hola</h1><button class="saying" id="saying" aria-label="Otro dicho"><span id="sayT"></span><small>toca para otro dicho</small></button></header>
   <div class="list" id="glist"></div>
 </section>
 

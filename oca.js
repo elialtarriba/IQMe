@@ -91,7 +91,7 @@ export function mount(root, api) {
   .oc .pl span.on{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 35%,transparent)}
   .oc .pl i{width:20px;height:20px;border-radius:50%;display:inline-block;border:2px solid #fff;box-shadow:0 1px 3px #0005}
   .oc .pl small{color:var(--soft)}
-  .oc .bw{--s:min(calc((100vw - 44px)/7),calc((100dvh - 350px)/9),58px);position:relative;width:calc(var(--s)*7);height:calc(var(--s)*9);flex:none;box-sizing:content-box;padding:10px;margin:-2px;border-radius:22px;background:color-mix(in srgb,#6b8f5a 30%,var(--bg)) radial-gradient(color-mix(in srgb,#6b8f5a 45%,transparent) 1.2px,transparent 1.6px) 0 0/14px 14px;box-shadow:inset 0 2px 8px #0002}
+  .oc .bw{touch-action:none;-webkit-user-select:none;user-select:none;--s:min(calc((100vw - 44px)/7),calc((100dvh - 350px)/9),58px);position:relative;width:calc(var(--s)*7);height:calc(var(--s)*9);flex:none;box-sizing:content-box;padding:10px;margin:-2px;border-radius:22px;background:color-mix(in srgb,#6b8f5a 30%,var(--bg)) radial-gradient(color-mix(in srgb,#6b8f5a 45%,transparent) 1.2px,transparent 1.6px) 0 0/14px 14px;box-shadow:inset 0 2px 8px #0002}
   .oc .bw>.bd,.oc .bw>svg{inset:10px;width:auto;height:auto}
   .oc .bd{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(9,1fr);gap:calc(var(--s)*.24);padding:0;z-index:1}
   .oc .path{position:absolute;inset:0;width:100%;height:100%;z-index:0;overflow:visible}
@@ -232,7 +232,9 @@ export function mount(root, api) {
   }
   let G = null;
   box.addEventListener('pointerdown', e => {
-    if (!DR) return; const t = e.target.closest('#tk' + DR.i); if (!t) return; e.preventDefault();
+    if (!DR) return; const tk = box.querySelector('#tk' + DR.i); if (!tk) return; // vale tocar la ficha o su casilla
+    const tr = tk.getBoundingClientRect(), near = Math.hypot(e.clientX - (tr.left + tr.width / 2), e.clientY - (tr.top + tr.height / 2)) < Math.max(34, tr.width * 1.1);
+    const t = e.target.closest('#tk' + DR.i) || (near ? tk : null); if (!t) return; e.preventDefault();
     const bw = box.querySelector('#bw'); try { bw.setPointerCapture(e.pointerId); } catch {}
     G = { t, bw, over: null }; t.classList.add('drag'); t.style.pointerEvents = 'none'; api.sound('pick');
   });
@@ -241,7 +243,11 @@ export function mount(root, api) {
     const c = document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest?.('.c[data-n]')).find(Boolean);
     if (c !== G.over) { G.over?.classList.remove('over'); G.over = c; c?.classList.add('over'); }
   });
-  const fin = () => { if (!G) return; const g = G; G = null; g.over?.classList.remove('over'); g.t.classList.remove('drag'); g.t.style.pointerEvents = '';
+  const fin = e => { if (!G) return; const g = G; G = null; g.over?.classList.remove('over'); g.t.classList.remove('drag'); g.t.style.pointerEvents = '';
+    if (!e || e.type === 'pointercancel') return place(DR.i, S.pos[DR.i], false);
+    // la casilla buena cuenta si el dedo está encima o muy cerca de ella
+    const dest = DR.pasos[DR.k], dc = box.querySelector(`.c[data-n="${dest}"]`);
+    if (dc) { const r = dc.getBoundingClientRect(), m = r.width * .3; if (e.clientX > r.left - m && e.clientX < r.right + m && e.clientY > r.top - m && e.clientY < r.bottom + m) return soltar(dest); }
     if (g.over) soltar(+g.over.dataset.n); else place(DR.i, S.pos[DR.i], false); };
   box.addEventListener('pointerup', fin); box.addEventListener('pointercancel', fin);
   function commit(i, n, from, m, txt) {

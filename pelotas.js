@@ -54,7 +54,10 @@ export function mount(root, api) {
   .pb .top{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
   .pb .pill{background:var(--card);border:2px solid var(--line);border-radius:99px;padding:4px 12px;font-weight:800;font-size:14px;white-space:nowrap}
   .pb .pill.lv{background:var(--acc);color:var(--onacc);border-color:transparent}
-  .pb .rack{flex:1;width:min(560px,100%);display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:var(--gp) calc(var(--b)*.22);padding-top:calc(var(--b)*1.1)}
+  .pb .snd{cursor:pointer;padding:4px 10px}
+  .pb .drag{position:fixed;z-index:80;pointer-events:none;transform:translate(-50%,-50%) scale(1.12);filter:drop-shadow(0 10px 8px #4a2e1270)}.pb .drag .bs{width:100%;height:100%}
+  .pb .bl.gone{opacity:0}
+  .pb .rack{touch-action:none;flex:1;width:min(560px,100%);display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:var(--gp) calc(var(--b)*.22);padding-top:calc(var(--b)*1.1)}
   .pb .tb{width:calc(var(--b)*1.24);height:calc(var(--b)*(var(--cap)*.99 + .95));position:relative;border-style:solid;border-width:calc(var(--b)*.5) 0 calc(var(--b)*.6);border-color:transparent;border-image:url(${IQI('tube.webp')}) 64 0 78 fill / calc(var(--b)*.5) 0 calc(var(--b)*.6) stretch;box-sizing:border-box;cursor:pointer;transition:transform .15s,filter .3s;isolation:isolate}
   .pb .tb::after{content:"";position:absolute;inset:calc(var(--b)*-.5) 0 calc(var(--b)*-.6);border-style:solid;border-color:transparent;border-image:url(${IQI('tubefront.webp')}) 64 0 78 fill / calc(var(--b)*.5) 0 calc(var(--b)*.6) stretch;z-index:3;pointer-events:none}
   .pb .tb::before{content:"";position:absolute;left:-8%;right:-8%;bottom:-6px;height:14px;border-radius:50%;background:radial-gradient(ellipse,#5a3a1a40,#5a3a1a00 70%);z-index:-1}
@@ -90,16 +93,20 @@ export function mount(root, api) {
   function render() {
     const b = size();
     const best = prog.best?.[lv];
-    box.innerHTML = `<div class="top"><span class="pill lv">Nivel ${lv} · ${tierOf(lv).t}</span><span class="pill">${kinds(lv)} deportes</span></div>
+    box.innerHTML = `<div class="top"><span class="pill lv">Nivel ${lv} · ${tierOf(lv).t}</span><span class="pill">${kinds(lv)} deportes</span><button class="pill snd" data-a="snd" aria-label="Sonido">${api.soundOn() ? '🔊' : '🔇'}</button></div>
       <div class="score"><div><b>${moves}</b><small>movimientos</small></div><div><b>${best ?? '—'}</b><small>récord del nivel</small></div><div><b id="pbT">${fmt((Date.now() - t0) / 1000)}</b><small>tiempo</small></div></div>
       <div class="rack" style="--cap:${CAP};--b:${b}px;--gp:${b * 1.3}px">${T.map((t, i) => `<div class="tb ${t.length === CAP && t.every(x => x === t[0]) ? 'full' : ''}" data-t="${i}">${t.map((k, j) => `<div class="bl ${i === sel && j === t.length - 1 ? 'up' : ''}" style="bottom:${j * b * .99 - b * .5}px">${ball(k)}</div>`).join('')}</div>`).join('')}</div>
       <div class="bar"><button class="btn ghost" data-a="undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Deshacer</button><button class="btn ghost" data-a="reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Reiniciar</button><button class="btn ghost" data-a="lv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V14M10 20V9M16 20V4"/></svg>Niveles</button><button class="btn ghost" data-a="hist"><span style="font-size:26px;line-height:1">🏆</span>Récords</button></div>`;
   }
+  function fallIn(i) { // la pelota baja por el tubo
+    const el = box.querySelector(`.tb[data-t="${i}"] .bl:last-child`); if (!el) return; const to = el.style.bottom, tb = el.parentElement;
+    el.style.transition = 'none'; el.style.bottom = (tb.clientHeight + 6) + 'px'; void el.offsetWidth; el.style.transition = 'bottom .38s cubic-bezier(.45,.05,.55,1.35)'; el.style.bottom = to;
+  }
   function tap(i) {
     if (won) return;
-    if (sel < 0) { if (!T[i].length) return; sel = i; api.sound('tap'); render(); return; }
+    if (sel < 0) { if (!T[i].length) return; sel = i; api.sound('pick'); render(); return; }
     if (sel === i) { sel = -1; render(); return; }
-    if (can(T, sel, i)) { hist.push([sel, i]); T[i].push(T[sel].pop()); moves++; sel = -1; api.sound('drop'); render(); if (T[i].length === CAP && T[i].every(x => x === T[i][0])) api.sound('star'); if (done(T)) win(); }
+    if (can(T, sel, i)) { hist.push([sel, i]); T[i].push(T[sel].pop()); moves++; sel = -1; api.sound('fall'); render(); fallIn(i); if (T[i].length === CAP && T[i].every(x => x === T[i][0])) api.sound('star'); if (done(T)) win(); }
     else { bad++; api.sound('bump'); const el = box.querySelector(`[data-t="${i}"]`); el?.classList.remove('no'); void el?.offsetWidth; el?.classList.add('no'); if (T[i].length) { sel = i; render(); } }
   }
   function win() {
@@ -118,7 +125,27 @@ export function mount(root, api) {
       <p class="note">💡 La bombilla de arriba brilla: tu informe del psicólogo te espera.</p></div>`);
     document.getElementById('pbNext').onclick = () => newLevel(lv + 1); document.getElementById('pbAgain').onclick = () => newLevel(lv); document.getElementById('pbHist').onclick = history;
   }
+  let drag = null, skipClick = false; // arrastrar una pelota con el dedo
+  box.addEventListener('pointerdown', e => {
+    const tb = e.target.closest('.tb'); if (!tb || won || !T) return; const i = +tb.dataset.t; if (!T[i].length) return;
+    drag = { i, x0: e.clientX, y0: e.clientY, on: false }; try { tb.setPointerCapture(e.pointerId); } catch {}
+  });
+  box.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (!drag.on) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 10) return; drag.on = true; sel = -1; render();
+      const top = box.querySelector(`.tb[data-t="${drag.i}"] .bl:last-child`), r = top.getBoundingClientRect(); top.classList.add('gone');
+      const f = document.createElement('div'); f.className = 'drag'; f.style.width = r.width + 'px'; f.style.height = r.height + 'px'; f.innerHTML = ball(T[drag.i][T[drag.i].length - 1]); box.appendChild(f); drag.f = f; api.sound('pick'); }
+    drag.f.style.left = e.clientX + 'px'; drag.f.style.top = e.clientY + 'px';
+  });
+  const dropEnd = e => {
+    if (!drag) return; const d = drag; drag = null; if (!d.on) return; skipClick = true; setTimeout(() => skipClick = false, 50); d.f.remove();
+    const tb = document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest?.('.tb')).find(Boolean) || [...box.querySelectorAll('.tb')].find(t => { const r = t.getBoundingClientRect(); return e.clientX > r.left - 8 && e.clientX < r.right + 8 && e.clientY > r.top - 60 && e.clientY < r.bottom; });
+    if (tb && +tb.dataset.t !== d.i) { sel = d.i; tap(+tb.dataset.t); if (sel === +tb.dataset.t) { sel = -1; render(); } } else { sel = -1; render(); }
+  };
+  box.addEventListener('pointerup', dropEnd); box.addEventListener('pointercancel', () => { if (drag?.f) drag.f.remove(); drag = null; render(); });
   box.addEventListener('click', e => {
+    if (skipClick) return;
+    if (e.target.closest('[data-a=snd]')) { api.setSound(!api.soundOn()); render(); if (api.soundOn()) api.sound('pick'); return; }
     const tb = e.target.closest('.tb'); if (tb) return tap(+tb.dataset.t);
     const g = e.target.closest("[data-pgo]"); if (g && !g.disabled) return newLevel(+g.dataset.pgo);
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;

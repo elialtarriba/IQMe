@@ -39,10 +39,13 @@ const setSkin = id => { if (id === 'custom') applyCustom(state.custom); if (!SKI
 
 /* ---------- SONIDO ---------- */
 let actx; const tones = { tap: [[520, .05]], pop: [[180, .05], [90, .12]], slide: [[300, .06], [380, .05]], bump: [[140, .09]], win: [[523, .1], [659, .1], [784, .12], [1046, .25]], drop: [[700, .04], [420, .08]], lose: [[392, .15], [330, .15], [262, .3]], star: [[880, .08], [1175, .14]], press: [[190, .035], [95, .06]] };
+function blip(t, f, d, type = 'sine', vol = .16, f2) { const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + d + .02); }
 export function sound(name) {
   if (!state.sound) return;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (name === 'pick') { const t = actx.currentTime; blip(t, 380, .09, 'sine', .14, 820); blip(t + .02, 1600, .05, 'sine', .05); return; } // coger una pelota
+    if (name === 'fall') { const t = actx.currentTime; [2100, 1750, 1500, 1320].forEach((f, i) => blip(t + i * .055, f, .07, 'sine', .07 - i * .012)); blip(t + .24, 140, .16, 'sine', .3, 70); blip(t + .24, 900, .06, 'triangle', .06); return; } // cae por el tubo de cristal
     let t = actx.currentTime;
     for (const [f, d] of tones[name] || tones.tap) {
       const o = actx.createOscillator(), g = actx.createGain();
@@ -106,7 +109,22 @@ async function fbAdapter(cfg) {
     try { await U.getRedirectResult(au); } catch {}
     auth = { email: () => au.currentUser?.email || '', verified: () => !!au.currentUser?.emailVerified,
       async signIn() { const pr = new U.GoogleAuthProvider(); pr.setCustomParameters({ prompt: 'select_account' }); try { await U.signInWithPopup(au, pr); } catch (e) { if (/popup/.test(e.code || '')) return U.signInWithRedirect(au, pr); throw e; } },
-      signOut: () => U.signOut(au) };
+      signOut: () => U.signOut(au),
+      // la administradora entra en Firebase con su correo y su contraseña de administradora (sin Google)
+      async adminPw(email, pw) {
+        if (au.currentUser?.email === email && au.currentUser.emailVerified) return 'ok';
+        try { await U.signInWithEmailAndPassword(au, email, pw); }
+        catch (e) {
+          if (!/user-not-found|invalid-credential|invalid-login/.test(e.code || '')) throw e;
+          try { const c = await U.createUserWithEmailAndPassword(au, email, pw); await U.sendEmailVerification(c.user); return 'sent'; }
+          catch (e2) { if (/email-already-in-use/.test(e2.code || '')) return 'other-pw'; throw e2; }
+        }
+        await au.currentUser.reload(); if (au.currentUser.emailVerified) return 'ok';
+        await U.sendEmailVerification(au.currentUser).catch(() => {}); return 'sent';
+      },
+      async setPw(pw) { if (au.currentUser) await U.updatePassword(au.currentUser, pw); },
+      resetMail: email => U.sendPasswordResetEmail(au, email),
+    };
   } catch (e) { console.warn('Sin Firebase Auth', e); }
   return { doc, collection, auth };
 }
@@ -160,7 +178,7 @@ const state = { me: null, custom: ls.get('iqme.custom', null) || { ...DEF_CUSTOM
 setSkin(state.skin);
 
 /* ---------- JUEGOS ---------- */
-const VERSION = 'V2'; // versión de la app: se ve en el inicio
+const VERSION = 'V3'; // versión de la app: se ve en el inicio
 const GAMES = [
   { id: 'park', short: 'Saca el coche rojo', name: 'Atasco', sub: 'Saca tu coche rojo del parking', tag: 'Pensar', c: '#2ec4b6', mod: './park.js' },
   { id: 'c4', short: 'Máquina, móvil u online', name: '4 en raya', sub: 'Contra la máquina, en el móvil o online', tag: 'Divertirse', c: '#2a5bd7', mod: './c4.js' },
@@ -294,6 +312,7 @@ function editor() {
 /* ---------- API para los juegos ---------- */
 const api = {
   sound, toast, confetti, fireworks, cheer, modal, esc, wait: waitFor,
+  soundOn: () => state.sound, setSound(v) { state.sound = v; ls.set('iqme.sound', v); $('#snd')?.classList.toggle('on', v); },
   get me() { return state.me; },
   skin() { return SKINS[state.skin]; },
   store, getProg: g => store.getProg(state.me.k, g).catch(() => ({})), setProg: (g, v) => store.setProg(state.me.k, g, v).catch(() => {}),
@@ -325,36 +344,37 @@ async function showAdmin() {
   if (!state.me?.admin) return goHome();
   show('admin'); const L = $('#alist'); L.innerHTML = '<div class="empty">Cargando jugadores…</div>';
   let us = [], sets = {}; try { [us, sets] = await waitFor(Promise.all([store.allP(), store.getSettings().catch(() => ({}))]), 'Cargando jugadores…'); } catch (e) { L.innerHTML = '<div class="empty">No he podido leer los jugadores.</div>'; return; }
-  const authed = store.adminAuthed(), fb = store.where === 'firebase', sec = {};
-  if (authed) await Promise.all(us.map(async u => { sec[u.k] = await store.getSecret(u.k).catch(() => null); if (u.pw) { if (!sec[u.k]) { sec[u.k] = { name: u.name, pw: u.pw }; await store.setSecret(u.k, sec[u.k]).catch(() => {}); } const { k: _, pw, ...doc } = u; await store.setP(u.k, doc).catch(() => {}); delete u.pw; } }));
-  let invWord = ''; if (authed) invWord = (await store.getSecret('_invitacion').catch(() => null))?.word || '';
+  const sec = {}, fb = store.where === 'firebase'; let key = null, invWord = sets.inviteWord || '';
+  if (store.cloud) { if (state.adminPw) { if (!sets.pubKey) sets = await ensureKeys(state.adminPw).catch(() => sets); if (sets.privEnc) key = await adminKey(state.adminPw, sets).catch(() => null); } }
+  const authed = !store.cloud || !!key;
+  await Promise.all(us.map(async u => { const s = await store.getSecret(u.k).catch(() => null); if (!s) return; if (s.pw) sec[u.k] = { pw: s.pw }; else if (s.pin && key) sec[u.k] = { pw: await openPin(key, s.pin).catch(() => '') }; }));
   us = us.filter(u => u.k !== '_invitacion').sort((a, b) => (b.lastSeen || b.created || 0) - (a.lastSeen || a.created || 0));
   const act = us.filter(u => !u.blocked).length;
-  L.innerHTML = `<div class="rcard"><h3>🔐 Seguridad</h3>${fb ? (authed ? `<p class="note" style="text-align:left">Conectada con Google como <b>${esc(store.db.auth.email())}</b>. Solo tú puedes ver los PIN y la palabra secreta.</p><div class="acts" style="justify-content:flex-start"><button class="btn sm ghost" data-g-out>Desconectar Google</button></div>`
-      : `<p class="note" style="text-align:left">Para ver los PIN y cambiar la palabra secreta, confirma que eres tú con tu cuenta de Google (<b>elialtarriba@gmail.com</b> o <b>lisaltarriba@gmail.com</b>).${store.db.auth ? '' : ' (Falta activar Google en Firebase → Authentication.)'}</p><div class="acts" style="justify-content:flex-start"><button class="btn sm" data-g-in ${store.db.auth ? '' : 'disabled'}>Entrar con Google</button></div>`) : '<p class="note" style="text-align:left">En esta versión de prueba las contraseñas se ven directamente.</p>'}</div>
+  L.innerHTML = `${authed ? '' : `<div class="rcard"><h3>🔐 Ver los PIN</h3><p class="note" style="text-align:left">Escribe tu contraseña de administradora para ver los PIN de los jugadores.</p><div class="acts" style="justify-content:flex-start;flex-wrap:nowrap"><input class="in" id="admPw" type="password" placeholder="Tu contraseña"><button class="btn sm" data-pw-open>Ver</button></div></div>`}<div class="rcard" style="display:none"><h3>🔐 Seguridad</h3>${fb ? (authed ? `<p class="note" style="text-align:left">Conectada con Google como <b>${esc(store.db.auth.email())}</b>. Solo tú puedes ver los PIN y la palabra secreta.</p><div class="acts" style="justify-content:flex-start"><button class="btn sm ghost" data-g-out>Desconectar Google</button></div>`
+      : `<p class="note" style="text-align:left">Solo para ver los PIN de los jugadores, confirma que eres tú con tu cuenta de Google (<b>elialtarriba@gmail.com</b> o <b>lisaltarriba@gmail.com</b>).${store.db.auth ? '' : ' (Falta activar Google en Firebase → Authentication.)'}</p><div class="acts" style="justify-content:flex-start"><button class="btn sm" data-g-in ${store.db.auth ? '' : 'disabled'}>Entrar con Google</button></div>`) : '<p class="note" style="text-align:left">En esta versión de prueba las contraseñas se ven directamente.</p>'}</div>
     <div class="rcard"><h3>🎟️ Palabra secreta</h3><p class="note" style="text-align:left">Se la das tú a quien quieras invitar. Solo la necesitan la primera vez, para crear su cuenta; después entran con su nombre y su PIN.</p>
-      ${authed ? `<div class="acts" style="justify-content:flex-start;flex-wrap:nowrap"><input class="in" id="invW" maxlength="40" placeholder="Escribe la palabra" value="${esc(invWord)}"><button class="btn sm" data-inv>Guardar</button></div>${sets.inviteHash ? '' : '<p class="msg" style="text-align:left">Todavía no hay palabra: ahora mismo nadie nuevo puede registrarse.</p>'}`
-        : `<p><b>${sets.inviteHash ? '✅ Activada' : '⚠️ Sin activar'}</b> · para verla o cambiarla, entra con Google.</p>`}</div>
+      <div class="acts" style="justify-content:flex-start;flex-wrap:nowrap"><input class="in" id="invW" maxlength="40" placeholder="Escribe la palabra" value="${esc(sets.inviteWord || invWord)}"><button class="btn sm" data-inv>Guardar</button></div>${sets.inviteHash ? '<p class="note" style="text-align:left;margin:0">✅ Activada</p>' : '<p class="msg" style="text-align:left">Todavía no hay palabra: ahora mismo nadie nuevo puede registrarse.</p>'}</div>
     <div class="rcard"><h3>➕ Añadir jugador</h3><p class="note" style="text-align:left">Créale tú la cuenta con su nombre y un PIN de 4 números, y díselo.</p><div class="acts" style="justify-content:flex-start;flex-wrap:wrap"><input class="in" id="newN" maxlength="24" placeholder="Nombre" style="flex:1 1 140px"><input class="in" id="newP" maxlength="40" placeholder="PIN" inputmode="numeric" maxlength="4" style="flex:1 1 100px"><button class="btn sm" data-add>Crear</button></div></div>
     <div class="rcard"><h3>${us.length} jugador${us.length === 1 ? '' : 'es'} · ${act} con acceso</h3>${us.map(u => { const boss = u.k === ADMIN.k, pw = sec[u.k]?.pw; return `<div class="urow" data-u="${esc(u.k)}"><div><h4>${esc(u.name || u.k)}${boss ? '<span class="tagx boss">Administradora</span>' : u.blocked ? '<span class="tagx no">Sin acceso</span>' : '<span class="tagx ok">Activo</span>'}</h4>
-      <small>PIN: <span class="pw">${authed ? (pw ? esc(pw) : '— (la verás cuando vuelva a entrar)') : '🔒 oculta'}</span></small>${boss ? `<small>${esc(ADMIN.email)}</small>` : ''}
+      <small>PIN: <span class="pw">${authed ? (pw ? esc(pw) : '— (la verás cuando vuelva a entrar)') : '🔒 escribe tu contraseña arriba'}</span></small>${boss ? `<small>${esc(ADMIN.email)}</small>` : ''}
       <small>Alta: ${u.created ? df2.format(new Date(u.created)) : '—'} · Última vez: ${u.lastSeen ? df2.format(new Date(u.lastSeen)) : '—'}</small></div><div></div>
       <div class="acts"><button class="btn sm ghost" data-a="pw">Cambiar PIN</button>${boss ? '' : `<button class="btn sm ${u.blocked ? '' : 'ghost'}" data-a="block">${u.blocked ? 'Devolver acceso' : 'Quitar acceso'}</button><button class="btn sm ghost" data-a="rep">Ver informes</button><button class="btn sm ghost" data-a="del" style="color:#a3122c">Borrar</button>`}</div></div>`; }).join('') || '<div class="empty">Aún no hay jugadores.</div>'}</div>`;
   L.onclick = async e => {
     if (e.target.closest('[data-g-in]')) { try { await store.db.auth.signIn(); if (store.db.auth.email() && !ADMIN.googles.includes(store.db.auth.email())) { toast('Esa cuenta de Google no es la de la administradora'); await store.db.auth.signOut(); } showAdmin(); } catch (err) { toast('No se pudo entrar con Google: ' + (err.code || err.message)); } return; }
+    if (e.target.closest('[data-pw-open]')) { const pw = $('#admPw').value; const p = await store.getP(ADMIN.k).catch(() => null); if (!p || p.hash2 !== await store.hash('iqme2|' + ADMIN.k + '|' + pw)) return oops('🔑', 'La contraseña no es correcta', 'Esa no es tu contraseña de administradora.', '#admPw'); state.adminPw = pw; if (store.where === 'firebase') store.db.auth?.adminPw?.(ADMIN.email, pw).catch(() => {}); showAdmin(); return; }
     if (e.target.closest('[data-g-out]')) { await store.db.auth.signOut(); showAdmin(); return; }
-    if (e.target.closest('[data-inv]')) { const w = $('#invW').value.trim().toLowerCase(); if (!w) return toast('Escribe una palabra'); try { await store.setSecret('_invitacion', { word: w }); await store.setSettings({ ...sets, inviteHash: await store.hash('iqme-inv|' + w) }); toast('Palabra secreta guardada'); showAdmin(); } catch { toast('No se pudo guardar (¿has entrado con Google?)'); } return; }
-    if (e.target.closest('[data-add]')) { const n = $('#newN').value.trim(), pw = $('#newP').value.trim(); if (!n || !pw) return toast('Pon nombre y PIN'); if (!/^\d{4}$/.test(pw)) return toast('El PIN tiene que ser de 4 números'); const k = store.key(n); if (await store.getP(k).catch(() => null)) return toast('Ya existe alguien con ese nombre'); await store.setP(k, { name: n, hash: await store.hash('iqme|' + k + '|' + pw), created: Date.now() }); await store.setSecret(k, { name: n, pw }).catch(() => {}); toast(n + ' ya puede entrar'); showAdmin(); return; }
+    if (e.target.closest('[data-inv]')) { const w = $('#invW').value.trim().toLowerCase(); if (!w) return toast('Escribe una palabra'); try { await store.setSettings({ ...sets, inviteHash: await store.hash('iqme-inv|' + w), inviteWord: w }); toast('🎟️ Palabra secreta guardada: «' + w + '»'); showAdmin(); } catch { oops('📶', 'No se ha guardado', 'Comprueba internet. Si sigue sin guardar, revisa que has pegado las reglas nuevas de Firebase.'); } return; }
+    if (e.target.closest('[data-add]')) { const n = $('#newN').value.trim(), pw = $('#newP').value.trim(); if (!n || !pw) return toast('Pon nombre y PIN'); if (!/^\d{4}$/.test(pw)) return toast('El PIN tiene que ser de 4 números'); const k = store.key(n); if (await store.getP(k).catch(() => null)) return toast('Ya existe alguien con ese nombre'); await store.setP(k, { name: n, hash: await store.hash('iqme|' + k + '|' + pw), created: Date.now() }); await saveSecret(k, n, pw).catch(() => {}); toast(n + ' ya puede entrar'); showAdmin(); return; }
     const b = e.target.closest('[data-a]'); if (!b) return; const k = b.closest('[data-u]').dataset.u, u = us.find(x => x.k === k); if (!u) return;
     const docOf = x => { const { k: _, ...d } = x; return d; };
-    if (b.dataset.a === 'block') { u.blocked = !u.blocked; try { await store.setP(k, docOf(u)); toast(u.blocked ? `${u.name} ya no puede entrar` : `${u.name} vuelve a tener acceso`); } catch { toast('No se pudo cambiar (¿has entrado con Google?)'); } showAdmin(); }
+    if (b.dataset.a === 'block') { u.blocked = !u.blocked; try { await store.setP(k, docOf(u)); toast(u.blocked ? `${u.name} ya no puede entrar` : `${u.name} vuelve a tener acceso`); } catch { oops('📧', 'Falta confirmar tu correo', 'Para quitar o devolver el acceso, abre el email de confirmación que te envié a ' + ADMIN.email + ' y vuelve a entrar con tu PIN y contraseña.'); } showAdmin(); }
     else if (b.dataset.a === 'pw') {
       modal(`<h2>Nuevo PIN</h2><p>Para <b>${esc(u.name)}</b></p><label class="f">PIN de 4 números<input class="in pin" id="npw" inputmode="numeric" maxlength="4" value="${esc(sec[k]?.pw || '')}"></label><div class="acts"><button class="btn" id="npwOk">Guardar</button><button class="btn ghost" data-close>Cancelar</button></div>`);
-      $('#npwOk').onclick = async () => { const v = $('#npw').value.trim(); if (!/^\d{4}$/.test(v)) return toast('El PIN tiene que ser de 4 números'); const d = docOf(u); d.hash = await store.hash('iqme|' + k + '|' + v); await store.setP(k, d); await store.setSecret(k, { name: u.name, pw: v }).catch(() => {}); $('#modal').classList.add('hide'); toast('PIN cambiado'); showAdmin(); };
+      $('#npwOk').onclick = async () => { const v = $('#npw').value.trim(); if (!/^\d{4}$/.test(v)) return toast('El PIN tiene que ser de 4 números'); const d = docOf(u); d.hash = await store.hash('iqme|' + k + '|' + v); await store.setP(k, d); await saveSecret(k, u.name, v).catch(() => {}); $('#modal').classList.add('hide'); toast('PIN cambiado'); showAdmin(); };
     }
     else if (b.dataset.a === 'del') {
       modal(`<h2>¿Borrar a ${esc(u.name)}?</h2><p>Se borran su cuenta y todos sus informes. No se puede deshacer.</p><div class="acts"><button class="btn" id="delOk" style="background:#c0392b">Sí, borrar</button><button class="btn ghost" data-close>Cancelar</button></div>`);
-      $('#delOk').onclick = async () => { try { await store.delP(k); toast(u.name + ' borrado'); } catch { toast('No se pudo borrar (¿has entrado con Google?)'); } $('#modal').classList.add('hide'); showAdmin(); };
+      $('#delOk').onclick = async () => { try { await store.delP(k); toast(u.name + ' borrado'); } catch { $('#modal').classList.add('hide'); return oops('📧', 'Falta confirmar tu correo', 'Para borrar jugadores, abre el email de confirmación que te envié a ' + ADMIN.email + ' y vuelve a entrar con tu PIN y contraseña.'); } $('#modal').classList.add('hide'); showAdmin(); };
     }
     else if (b.dataset.a === 'rep') {
       const rs = await store.reports(k).catch(() => []);
@@ -363,40 +383,83 @@ async function showAdmin() {
   };
 }
 
+/* ---------- PIN cifrados: cualquiera los guarda con la clave pública; solo la contraseña de la administradora los abre ---------- */
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf))), ub64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+async function pwKey(pw, salt) { const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']); return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); }
+async function ensureKeys(pw, force) {
+  const st = await store.getSettings().catch(() => ({})); if (st.pubKey && !force) return st;
+  const kp = await crypto.subtle.generateKey({ name: 'RSA-OAEP', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['encrypt', 'decrypt']);
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const enc = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await pwKey(pw, salt), await crypto.subtle.exportKey('pkcs8', kp.privateKey));
+  const ns = { ...st, pubKey: b64(await crypto.subtle.exportKey('spki', kp.publicKey)), privEnc: b64(enc), privIv: b64(iv), privSalt: b64(salt) }; await store.setSettings(ns); return ns;
+}
+async function sealPin(pin) { const st = await store.getSettings().catch(() => ({})); if (!st.pubKey) return null; const key = await crypto.subtle.importKey('spki', ub64(st.pubKey), { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']); return b64(await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, key, new TextEncoder().encode(pin))); }
+async function saveSecret(k, name, pin) { if (!store.cloud) return store.setSecret(k, { name, pw: pin }); const c = await sealPin(pin).catch(() => null); if (c) return store.setSecret(k, { name, pin: c }); }
+async function adminKey(pw, st) { const raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64(st.privIv) }, await pwKey(pw, ub64(st.privSalt)), ub64(st.privEnc)); return crypto.subtle.importKey('pkcs8', raw, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']); }
+async function openPin(key, c) { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, key, ub64(c))); }
+
 /* ---------- EVENTOS ---------- */
+function oops(icon, title, text, focus) { // popup de error al entrar, diciendo qué ha pasado
+  $('#lmsg').textContent = text; sound('bump');
+  modal(`<div style="text-align:center"><div style="font-size:48px">${icon}</div><h2>${title}</h2><p style="font-size:16px">${text}</p><div class="acts"><button class="btn" data-close id="oopsOk">Volver a intentarlo</button></div></div>`);
+  $('#oopsOk').onclick = () => { if (focus) { const f = $(focus); f.value = ''; setTimeout(() => f.focus(), 80); } };
+}
+/* la administradora no puede quedarse fuera: si olvida el PIN o la contraseña, entra con su Google y pone otros nuevos */
+$('#lrescue').onclick = () => {
+  if (store.where !== 'firebase' || !store.db?.auth) return oops('📶', 'Hace falta internet', 'Para recuperar el acceso de administradora tienes que estar conectada a internet.');
+  modal(`<div style="text-align:center"><div style="font-size:44px">🛟</div><h2>Recuperar el acceso</h2><p>Solo para la administradora. Entra con tu cuenta de Google (${ADMIN.googles.join(' o ')}) y pon un PIN y una contraseña nuevos.</p><div class="acts"><button class="btn" id="resG">Entrar con Google</button><button class="btn ghost" data-close>Cancelar</button></div></div>`);
+  $('#resG').onclick = async () => {
+    try { await store.db.auth.signIn(); } catch { return oops('🔐', 'No se ha podido entrar con Google', 'Prueba otra vez.'); }
+    if (!ADMIN.googles.includes(store.db.auth.email())) { await store.db.auth.signOut?.(); return oops('🚫', 'Esa no es tu cuenta', 'Esa cuenta de Google no es la de la administradora.'); }
+    modal(`<h2>🛟 PIN y contraseña nuevos</h2><label class="f">PIN nuevo (4 números)<input class="in pin" id="resP" type="password" inputmode="numeric" maxlength="4"></label><label class="f">Contraseña nueva (mínimo 9 caracteres)<input class="in" id="resW" type="password" maxlength="60"></label><div class="msg" id="resM"></div><div class="acts"><button class="btn" id="resOk">Guardar y entrar</button><button class="btn ghost" data-close>Cancelar</button></div>`);
+    $('#resOk').onclick = async () => {
+      const pin = $('#resP').value, pw = $('#resW').value, k = ADMIN.k;
+      if (!/^\d{4}$/.test(pin)) return $('#resM').textContent = 'El PIN tiene que ser de 4 números.';
+      if (pw.length < 9) return $('#resM').textContent = 'La contraseña tiene que tener al menos 9 caracteres.';
+      try {
+        const p = (await store.getP(k)) || { name: 'Elisabeth', created: Date.now(), email: ADMIN.email };
+        p.hash = await store.hash('iqme|' + k + '|' + pin); p.hash2 = await store.hash('iqme2|' + k + '|' + pw); p.blocked = false; p.lastSeen = Date.now();
+        await store.setP(k, p); await store.db.auth.setPw?.(pw).catch(() => {}); await ensureKeys(pw, true).catch(() => {}); state.adminPw = pw; await saveSecret(k, p.name, pin).catch(() => {});
+        $('#modal').classList.add('hide'); state.me = { name: p.name, k, admin: true }; ls.set('iqme.last', { name: p.name, k }); active(); await loadTheme(); goHome(); toast('🛟 ¡Listo! Ya tienes PIN y contraseña nuevos');
+      } catch (e) { $('#resM').textContent = 'No se ha podido guardar: ' + (e.message || e.code || 'error'); }
+    };
+  };
+};
 $('#lform').addEventListener('submit', async e => {
   e.preventDefault(); const name = $('#lname').value.trim(), pass = $('#lpass').value, inv = $('#linv').value.trim();
   if (!name || !pass) return; $('#lmsg').textContent = 'Un momento…';
   const k = store.key(name), h = await store.hash('iqme|' + k + '|' + pass);
   try {
     let p = await waitFor(store.getP(k), 'Se está cargando tu usuario…');
-    if (p && p.hash !== h) { $('#lmsg').textContent = 'Ese PIN no es el de ' + name + '. Prueba otra vez.'; sound('bump'); return; }
+    if (p && p.hash !== h) return oops('🔢', 'El PIN no es correcto', 'Ese PIN no es el de ' + esc(name) + '. Revisa los 4 números y prueba otra vez.', '#lpass');
     if (k === ADMIN.k) { // la administradora necesita además su contraseña (mínimo 9 caracteres)
       const L = $('#lpw2L'), pw2 = $('#lpw2').value;
       if (L.classList.contains('hide') || !pw2) { L.classList.remove('hide'); $('#lpw2H').textContent = p?.hash2 ? 'Escribe tu contraseña de administradora.' : 'Primera vez: invéntate una de mínimo 9 caracteres y guárdala bien.'; $('#lpw2').focus(); $('#lmsg').textContent = 'PIN correcto. Ahora tu contraseña de administradora.'; return; }
-      if (pw2.length < 9) { $('#lmsg').textContent = 'La contraseña tiene que tener al menos 9 caracteres.'; sound('bump'); return; }
+      if (pw2.length < 9) return oops('🔑', 'Contraseña demasiado corta', 'La contraseña de administradora tiene que tener al menos 9 caracteres.', '#lpw2');
       const h2 = await store.hash('iqme2|' + k + '|' + pw2);
-      if (p?.hash2 && p.hash2 !== h2) { $('#lmsg').textContent = 'Esa contraseña no es correcta.'; sound('bump'); return; }
+      if (p?.hash2 && p.hash2 !== h2) return oops('🔑', 'La contraseña no es correcta', 'El PIN está bien, pero la contraseña de administradora no. Fíjate en mayúsculas y minúsculas.', '#lpw2');
       if (p && !p.hash2) p.hash2 = h2; else if (!p) state.newHash2 = h2;
+      state.adminPw = pw2; // en memoria, para poder abrir los PIN en Administración
+      if (store.where === 'firebase' && store.db.auth?.adminPw) store.db.auth.adminPw(ADMIN.email, pw2).then(r => { if (r === 'sent') setTimeout(() => modal(`<div style="text-align:center"><div style="font-size:44px">📧</div><h2>Mira tu correo</h2><p>Te he enviado un email a <b>${ADMIN.email}</b>. Ábrelo y pulsa el enlace <b>una sola vez</b> para confirmar que eres tú.</p><p class="note">Después, quitar acceso, devolverlo y borrar jugadores funcionará sin Google.</p><div class="acts"><button class="btn" data-close>Entendido</button></div></div>`), 1500); }).catch(e => console.warn('IQMe admin', e));
     }
-    if (p && p.blocked) { $('#lmsg').textContent = 'Tu acceso a IQMe está pausado. Habla con la administradora.'; sound('bump'); return; }
+    if (p && p.blocked && k !== ADMIN.k) return oops('⏸️', 'Acceso pausado', 'Tu acceso a IQMe está pausado. Habla con la administradora.');
     if (!p && store.offline) { $('#lmsg').textContent = 'Ahora no hay internet. Para crear un usuario nuevo hace falta conexión; los que ya han entrado alguna vez en este móvil pueden jugar sin ella.'; return; }
     if (!p) { // cuenta nueva: hace falta la palabra de invitación (menos la administradora la primera vez)
       if (k !== ADMIN.k) {
         const st = await store.getSettings().catch(() => ({}));
         if (!st.inviteHash) { $('#lmsg').textContent = 'IQMe todavía no admite jugadores nuevos. Pídele a la administradora que active la palabra secreta.'; return; }
         if ($('#linvL').classList.contains('hide')) { $('#linvL').classList.remove('hide'); $('#lfirst').classList.remove('hide'); $('#linv').focus(); $('#lmsg').textContent = '¡Eres nueva/o! Escribe la palabra secreta que te ha dado la administradora.'; return; }
-        if (await store.hash('iqme-inv|' + inv.toLowerCase()) !== st.inviteHash) { $('#lmsg').textContent = 'Esa palabra secreta no es correcta. Pregúntasela a la administradora.'; sound('bump'); return; }
+        if (await store.hash('iqme-inv|' + inv.toLowerCase()) !== st.inviteHash) return oops('🤫', 'La palabra secreta no es correcta', 'Esa no es la palabra secreta. Pregúntasela a la administradora.', '#linv');
       }
-      if (!/^\d{4}$/.test(pass)) { $('#lfirst').classList.remove('hide'); $('#lmsg').textContent = 'Tu PIN tiene que ser de 4 números (por ejemplo 2580).'; sound('bump'); return; }
+      if (!/^\d{4}$/.test(pass)) { $('#lfirst').classList.remove('hide'); return oops('🔢', 'El PIN tiene que ser de 4 números', 'Invéntate un PIN de 4 números, por ejemplo 2580, y apréndetelo bien.', '#lpass'); }
       p = { name, hash: h, created: Date.now(), isNew: true }; if (k === ADMIN.k) { p.email = ADMIN.email; p.hash2 = state.newHash2; }
     }
     const isNew = !!p.isNew; delete p.isNew; delete p.pw; p.lastSeen = Date.now();
     $('#linvL').classList.add('hide'); $('#lfirst').classList.add('hide'); $('#linv').value = ''; $('#lpw2L').classList.add('hide'); $('#lpw2').value = ''; $('#lmsg').textContent = '';
     state.me = { name: p.name, k, admin: k === ADMIN.k }; ls.set('iqme.last', { name: p.name, k }); active();
-    await building(p.name, isNew, async () => { await store.setP(k, p); await store.setSecret(k, { name: p.name, pw: pass }).catch(() => {}); await loadTheme(); });
+    await building(p.name, isNew, async () => { await store.setP(k, p); if (k === ADMIN.k && state.adminPw) await ensureKeys(state.adminPw).catch(() => {}); await saveSecret(k, p.name, pass).catch(() => {}); await loadTheme(); });
     sound('win'); goHome(); if (isNew) toast(k === ADMIN.k ? '👑 ¡Bienvenida, administradora!' : '¡Ya está! Bienvenida/o a IQMe, ' + p.name);
-  } catch (err) { $('#lmsg').textContent = 'No he podido entrar: ' + (err.message || err.code || 'error'); }
+  } catch (err) { oops('📶', 'No he podido entrar', 'Algo ha fallado al conectar (' + esc(err.message || err.code || 'error') + '). Comprueba internet y prueba otra vez.'); }
 });
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
@@ -447,6 +510,7 @@ navigator.serviceWorker?.addEventListener('controllerchange', offBadge);
 addEventListener('offline', offBadge); addEventListener('online', () => setTimeout(offBadge, 50));
 if ('serviceWorker' in navigator && /github\.io$|^localhost$|^127\./.test(location.hostname)) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
 (async () => {
+  $('#verL').textContent = VERSION; $('#ver').textContent = VERSION;
   const last = ls.get('iqme.last', null); if (last) $('#lname').value = last.name;
   $('#lname').addEventListener('input', () => { $('#lpw2L').classList.add('hide'); $('#lpw2').value = ''; }); // la contraseña de administradora solo aparece tras un PIN correcto
   await store.init();

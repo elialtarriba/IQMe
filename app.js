@@ -45,6 +45,8 @@ export function sound(name) {
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     if (name === 'pick') { const t = actx.currentTime; blip(t, 380, .09, 'sine', .14, 820); blip(t + .02, 1600, .05, 'sine', .05); return; } // coger una pelota
+    if (name === 'click') { const t = actx.currentTime; blip(t, 2400, .025, 'square', .05); blip(t, 700, .06, 'triangle', .16, 420); return; } // letra encajada
+    if (name === 'tilin' || name === 'tilin2') { const t = actx.currentTime, h = name === 'tilin2' ? 1.26 : 1; [[1568, 0, .5, .11], [2093, .07, .6, .09], [3136, .07, .35, .035], [4186, .12, .3, .025]].forEach(([f, d, l, v]) => blip(t + d, f * h, l, 'sine', v)); if (name === 'tilin2') blip(t + .16, 2637 * h, .55, 'sine', .07); return; } // tilín de caramelos
     if (name === 'fall') { const t = actx.currentTime; [2100, 1750, 1500, 1320].forEach((f, i) => blip(t + i * .055, f, .07, 'sine', .07 - i * .012)); blip(t + .24, 140, .16, 'sine', .3, 70); blip(t + .24, 900, .06, 'triangle', .06); return; } // cae por el tubo de cristal
     let t = actx.currentTime;
     for (const [f, d] of tones[name] || tones.tap) {
@@ -178,7 +180,7 @@ const state = { me: null, custom: ls.get('iqme.custom', null) || { ...DEF_CUSTOM
 setSkin(state.skin);
 
 /* ---------- JUEGOS ---------- */
-const VERSION = 'V3'; // versión de la app: se ve en el inicio
+const VERSION = 'V4'; // versión de la app: se ve en el inicio
 const GAMES = [
   { id: 'park', short: 'Saca el coche rojo', name: 'Atasco', sub: 'Saca tu coche rojo del parking', tag: 'Pensar', c: '#2ec4b6', mod: './park.js' },
   { id: 'c4', short: 'Máquina, móvil u online', name: '4 en raya', sub: 'Contra la máquina, en el móvil o online', tag: 'Divertirse', c: '#2a5bd7', mod: './c4.js' },
@@ -189,6 +191,10 @@ const GAMES = [
   { id: 'pelotas', short: 'Ordena cada deporte', name: 'Pelotas', sub: 'Cada pelota a su tubo', tag: 'Pensar', c: '#2f63c9', mod: './pelotas.js' },
   { id: 'solitario', short: 'Tú sola, con o sin reloj', name: 'Solitario', sub: 'Del As al Rey, con o sin reloj', tag: 'Pensar', c: '#1b5e4a', mod: './solitario.js' },
   { id: 'parchis', short: 'IQMe, móvil u online', name: 'Parchís', sub: 'Contra IQMe, en el móvil u online', tag: 'Divertirse', c: '#d6453d', mod: './parchis.js' },
+  { id: 'tetris', short: '¿Cuánto aguantas?', name: 'Tetris', sub: 'Encaja las piezas y aguanta', tag: 'Espabilarte', c: '#7c5cff', mod: './tetris.js' },
+  { id: 'candy', short: 'Caramelos contra el reloj', name: 'Candy Crash', sub: 'Junta caramelos y suma puntos', tag: 'Divertirse', c: '#e63977', mod: './candy.js' },
+  { id: 'ingenio', short: 'Patrones, lógica y giros', name: 'Reto de ingenio', sub: 'Practica o haz la evaluación piloto', tag: 'Pensar', c: '#1d6b73', mod: './ingenio.js' },
+  { id: 'crucigrama', short: 'Arrastra las letras', name: 'Crucigrama', sub: 'Tres niveles, contra el reloj', tag: 'Memorizar', c: '#1d5f63', mod: './crucigrama.js' },
   { id: 'reflex', short: '¿Cuántos milisegundos?', name: 'Reflejos', sub: '¿Cuántos milisegundos tardas hoy?', tag: 'Evaluar', c: '#e63946', mod: './reflex.js' },
 ];
 
@@ -205,7 +211,7 @@ async function goHome() {
   if (state.game?.unmount) state.game.unmount(); state.game = null; state.report = null;
   offBadge(); $('#hello').textContent = '¡Hola, ' + state.me.name + '!'; $('#ver').textContent = VERSION; showSaying(false); show('home');
   const n = ls.get('iqme.r.' + state.me.k, []).length; // número rápido; luego se actualiza desde la nube
-  const img = { park: IQI('icono-atasco.webp'), c4: IQI('icono-4enraya.webp'), oca: IQI('icono-oca.webp'), parejas: IQI('icono-parejas.webp'), stroop: IQI('icono-colores.webp'), reflex: IQI('icono-reflejos.webp'), sudoku: IQI('icono-sudoku.webp'), pelotas: IQI('icono-pelotas.webp'), solitario: IQI('icono-solitario.webp'), parchis: IQI('icono-parchis.webp') };
+  const img = { park: IQI('icono-atasco.webp'), c4: IQI('icono-4enraya.webp'), oca: IQI('icono-oca.webp'), parejas: IQI('icono-parejas.webp'), stroop: IQI('icono-colores.webp'), reflex: IQI('icono-reflejos.webp'), sudoku: IQI('icono-sudoku.webp'), pelotas: IQI('icono-pelotas.webp'), solitario: IQI('icono-solitario.webp'), parchis: IQI('icono-parchis.webp'), tetris: IQI('icono-tetris.webp'), candy: IQI('icono-candy.webp'), ingenio: IQI('icono-ingenio.webp'), crucigrama: IQI('icono-crucigrama.webp') };
   const order = ls.get('iqme.order.' + state.me.k, null) || [];
   if (!ls.get('iqme.order.' + state.me.k, null) && !goHome.fetched) { goHome.fetched = 1; within(api.getProg('home'), 4000, {}).then(p => { if (p?.order?.length && state.me && !$('#home').classList.contains('hide')) { ls.set('iqme.order.' + state.me.k, p.order); goHome(); } }); }
   within(store.reports(state.me.k), 5000, null).then(L => { if (!L) return; const b = $('[data-go=reports] .badge'); if (L.length && !b) $('[data-go=reports] span:last-of-type')?.insertAdjacentHTML('afterend', `<em class="badge">${L.length}</em>`); else if (b) b.textContent = L.length; });
@@ -250,7 +256,7 @@ function waitFor(p, text = 'Cargando…', delay = 450) {
   hgN++; const t = setTimeout(() => { $('#hgwT').textContent = text; $('#hgw').classList.remove('hide'); }, delay);
   return Promise.resolve(p).finally(() => { clearTimeout(t); if (--hgN <= 0) { hgN = 0; $('#hgw').classList.add('hide'); } });
 }
-const IMGPACK = { park: 1, solitario: 1, pelotas: 1, parejas: 1, oca: 1, parchis: 1 }, imgDone = {};
+const IMGPACK = { park: 1, solitario: 1, pelotas: 1, parejas: 1, oca: 1, parchis: 1, tetris: 1, candy: 1 }, imgDone = {};
 function loadImgs(id) { // las imágenes de cada juego solo se descargan al abrirlo
   if (!IMGPACK[id]) return Promise.resolve();
   return imgDone[id] = imgDone[id] || new Promise(r => { const sc = document.createElement('script'); sc.src = `imagenes-${id}.js`; sc.onload = r; sc.onerror = () => { delete imgDone[id]; r(); }; document.head.appendChild(sc); });
@@ -496,7 +502,7 @@ function offBadge() {
 }
 function showNet() {
   const off = !navigator.onLine || (store.offline && !store.cloud), ready = !!navigator.serviceWorker?.controller, n = pendCount();
-  const ok = ['icono-atasco.webp|Atasco', 'icono-sudoku.webp|Sudoku', 'icono-pelotas.webp|Pelotas', 'icono-colores.webp|Colores locos', 'icono-reflejos.webp|Reflejos', 'icono-4enraya.webp|4 en raya contra IQMe', 'icono-oca.webp|La Oca contra IQMe', 'icono-parejas.webp|Parejas sola o contra IQMe', 'icono-solitario.webp|Solitario', 'icono-parchis.webp|Parchís con IQMe o en el móvil'];
+  const ok = ['icono-atasco.webp|Atasco', 'icono-sudoku.webp|Sudoku', 'icono-pelotas.webp|Pelotas', 'icono-colores.webp|Colores locos', 'icono-reflejos.webp|Reflejos', 'icono-4enraya.webp|4 en raya contra IQMe', 'icono-oca.webp|La Oca contra IQMe', 'icono-parejas.webp|Parejas sola o contra IQMe', 'icono-solitario.webp|Solitario', 'icono-parchis.webp|Parchís con IQMe o en el móvil', 'icono-tetris.webp|Tetris', 'icono-candy.webp|Candy Crash', 'icono-ingenio.webp|Reto de ingenio', 'icono-crucigrama.webp|Crucigrama'];
   modal(`<div class="netm"><div class="nh ${off ? 'off' : 'ok'}">${netIcon(off)}<div><h2>${off ? 'Estás sin conexión' : 'Estás conectada'}</h2><p>${off ? 'No pasa nada: puedes seguir jugando.' : ready ? '✅ IQMe ya está guardada en este móvil: también funciona sin internet.' : '⏳ Abre IQMe desde su web con internet y se guardará sola en el móvil para jugar sin conexión.'}</p></div></div>
     <h3>✅ Funcionan sin internet</h3><div class="ng">${ok.map(x => { const [i, t] = x.split('|'); return `<span><img src="${IQI(i)}" alt="">${t}</span>`; }).join('')}</div>
     <h3>📶 Necesitan internet</h3><p class="note" style="text-align:left;margin:0">Partidas online con amigos, crear un usuario nuevo y la administración.</p>

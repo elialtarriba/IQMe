@@ -213,4 +213,63 @@ function parchis(r, name) {
   return { title: 'Parchís', verdict, text, smile, chips };
 }
 
-export function makeReport(r, name) { return ({ park, c4, stroop, reflex, oca, parejas, sudoku, pelotas, solitario, parchis })[r.game](r, name); }
+function tetris(r, name) {
+  const chips = [r.level, `Aguantas ${mmss(r.secs)}`, `${r.lines} filas`, `${r.score} puntos`]; if (r.tetris) chips.push(`${r.tetris} de cuatro filas`);
+  const rate = r.pieces ? r.lines / r.pieces : 0; let verdict, text, smile;
+  if (r.record) {
+    verdict = pick(['Cabeza fría bajo presión', 'Encajar es lo tuyo']);
+    text = `${name}, has aguantado ${mmss(r.secs)}${r.prev ? `, más que tu récord anterior (${mmss(r.prev)})` : ''}. Eso pide decidir rápido dónde va cada pieza mientras ya estás mirando la siguiente: memoria de trabajo y visión espacial a la vez. ${r.tetris ? 'Y te has atrevido a guardar hueco para cuatro filas de golpe, que es arriesgar con cabeza. ' : ''}Lo que no gusta oír: cuando va rápido, tiendes a soltar las piezas antes de pensar dónde encajan mejor.`;
+    smile = pick(['Lo bueno: este juego se ha usado en estudios para entrenar la atención y hasta para calmar la mente. Hoy la tenías en forma. 🧩', 'Lo bueno: cada partida así hace a tu cerebro un poquito más ágil con las formas. 🧠✨']);
+  } else {
+    verdict = rate > .35 ? pick(['Ordenada, pero con prisa', 'Buena base, falta paciencia']) : pick(['Las piezas mandaban hoy', 'Torre demasiado alta']);
+    text = `Has aguantado ${mmss(r.secs)} y has completado ${r.lines} filas${r.prev ? `; tu récord sigue en ${mmss(r.prev)}` : ''}. ${rate > .35 ? 'Colocas bien, pero cuando acelera te cuesta mantener el tablero plano.' : 'Se te han ido quedando huecos debajo, y eso hace crecer la torre sin darte cuenta.'} Lo que no gusta oír: mirar la pieza «Siguiente» antes de colocar la actual te salvaría muchas partidas.`;
+    smile = pick(['Lo bueno: perder al Tetris es parte del juego; hasta los campeones acaban perdiendo siempre. 😄', 'Lo bueno: tu récord sigue ahí esperándote. La próxima, un poquito más. 💪']);
+  }
+  return { title: 'Tetris · ' + r.level, verdict, text, smile, chips };
+}
+
+function candy(r, name) {
+  const chips = [r.level, `${r.mins} min`, `${r.pts} puntos`, `${r.moves} jugadas`]; if (r.chain > 1) chips.push(`Cadena x${r.chain}`); if (r.four) chips.push(`${r.four} de cuatro`); if (r.five) chips.push(`${r.five} de cinco`);
+  const ppm = r.pts / Math.max(1, r.mins); let verdict, text, smile;
+  if (r.four + r.five >= 3 || r.chain >= 3) {
+    verdict = pick(['Ojo de lince para los dulces', 'Estratega del caramelo']);
+    text = `${name}, has hecho ${r.pts} puntos en ${r.mins} minuto${r.mins > 1 ? 's' : ''}, con ${r.four + r.five} jugadas de cuatro o más${r.chain > 1 ? ` y cadenas de hasta x${r.chain}` : ''}. Eso no es suerte: buscas la jugada grande en lugar de la primera que ves. Lo que no gusta oír: a veces, buscando la jugada perfecta, dejas pasar segundos valiosos.`;
+    smile = pick(['Lo bueno: detectar patrones rápido es una de las habilidades que mejor se entrenan jugando. Hoy, sobresaliente. 🍬✨', 'Lo bueno: el cerebro libera un poquito de alegría con cada tilín. Hoy has tenido muchos. 😄']);
+  } else {
+    verdict = r.moves / Math.max(1, r.mins) > 12 ? pick(['Rápida como una gominola', 'Dedos veloces']) : pick(['Golosa tranquila', 'Sin prisa pero sin pausa']);
+    text = `Has sumado ${r.pts} puntos con ${r.moves} jugadas${r.bad ? ` y ${r.bad} intentos que no hacían raya` : ''}. ${r.moves / Math.max(1, r.mins) > 12 ? 'Juegas rápido, que da muchos puntos pequeños.' : 'Te tomas tu tiempo para cada jugada.'} Lo que no gusta oír: mirar la parte de abajo del tablero da más cadenas, porque lo que cae de arriba hace raya solo.`;
+    smile = pick(['Lo bueno: es una forma muy dulce de entrenar la atención. Y sin calorías. 😉', 'Lo bueno: la próxima vez ya sabes el truco de jugar abajo. ¡A por el récord! 🏆']);
+  }
+  return { title: 'Candy Crash · ' + r.level, verdict, text, smile, chips };
+}
+
+function ingenio(r, name) {
+  if (r.modo === 'evaluacion') {
+    const B = { patron: 'Patrones', logica: 'Deducción', giro: 'Giros' };
+    const chips = [`Versión ${r.version}`, ...Object.entries(r.bloques).map(([t, b]) => `${B[t]}: ${b.aciertos} de ${b.total}`)];
+    return { title: 'Reto de ingenio · evaluación piloto', verdict: 'Evaluación piloto completada',
+      text: `${name}, has terminado la evaluación piloto. Estos son tus aciertos por bloque: ${Object.entries(r.bloques).map(([t, b]) => `${B[t]} ${b.aciertos} de ${b.total}`).join(', ')}. Es una versión de prueba: sirve para estudiar las preguntas, no es un CI ni te compara con otras personas.${r.intento > 1 ? ' Como ya la habías hecho antes, las preguntas te sonaban: este intento no es comparable con el primero.' : ''}`,
+      smile: 'Gracias por ayudar a probarla. Si quieres entrenar, en Practicar verás la solución de cada reto. 🧩', chips };
+  }
+  const chips = [`${r.aciertos} de ${r.hechas} aciertos`, ...r.porTipo.map(x => `${({ patron: 'Patrones', logica: 'Deducción', giro: 'Giros' })[x.t]}: nivel ${x.nivel}`)];
+  return { title: 'Reto de ingenio · práctica', verdict: 'Rato de entrenamiento',
+    text: `${name}, has practicado ${r.hechas} retos y has acertado ${r.aciertos}. La dificultad se ajusta sola: sube cuando aciertas dos seguidas y baja si fallas dos. Leer la explicación cuando fallas es lo que más ayuda a mejorar.`,
+    smile: pick(['Lo bueno: buscar reglas y ordenar pistas es un ejercicio estupendo para la cabeza. 🧠', 'Lo bueno: la próxima vez empiezas en el nivel al que has llegado hoy. 🚀']), chips };
+}
+
+function crucigrama(r, name) {
+  const chips = [r.level, `Tiempo: ${mmss(r.secs)}`, `${r.words} palabras`, `${r.errs} fallos`]; if (r.hints) chips.push(`${r.hints} pista${r.hints > 1 ? 's' : ''}`);
+  let verdict, text, smile;
+  if (r.errs <= 2 && !r.hints) {
+    verdict = pick(['Diccionario con patas', 'Vocabulario de lujo']);
+    text = `${name}, has completado el crucigrama en ${mmss(r.secs)} casi sin fallar. Eso es memoria semántica en forma: encuentras la palabra a partir de la definición sin dar rodeos. Lo que no gusta oír: tanta seguridad a veces hace que no leas la pista entera.`;
+    smile = pick(['Lo bueno: los crucigramas son de los mejores entrenamientos para la memoria. Hoy, matrícula. 📚', 'Lo bueno: buscar palabras mantiene ágil el acceso al vocabulario. Vas sobrada. ✏️']);
+  } else {
+    verdict = pick(['Lo tenía en la punta de la lengua', 'Exploradora de palabras']);
+    text = `Crucigrama terminado en ${mmss(r.secs)}, con ${r.errs} letra${r.errs === 1 ? '' : 's'} que no encajaban${r.hints ? ` y ${r.hints} pista${r.hints > 1 ? 's' : ''}` : ''}. Pruebas letras para ver si encajan, que funciona, pero cuesta más. Lo que no gusta oír: empezar por las palabras que se cruzan con otras ya hechas te ahorraría intentos.`;
+    smile = pick(['Lo bueno: la sensación de «punta de la lengua» es normal y entrenarla ayuda a recordar mejor. 😄', 'Lo bueno: has llegado al final, y eso es lo que cuenta. ✏️']);
+  }
+  return { title: 'Crucigrama · ' + r.level, verdict, text, smile, chips };
+}
+
+export function makeReport(r, name) { return ({ park, c4, stroop, reflex, oca, parejas, sudoku, pelotas, solitario, parchis, tetris, candy, ingenio, crucigrama })[r.game](r, name); }

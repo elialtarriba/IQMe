@@ -8,7 +8,7 @@ const BOT = 'IQMe';
 const QUIPS = ['Calculando… ¡es broma, es un dado!', 'Mis circuitos tienen un buen presentimiento', 'Tiro con estilo binario', 'Allá voy, humana', '01100110… ¡fiesta!', 'Que la suerte me acompañe (y a ti un poquito menos)'];
 
 /* ---------- iconos de casillas (SVG propios) ---------- */
-const IMGF = { oca: 'icono-oca.webp', puente: 'casilla-puente.webp', dado: 'casilla-dado.webp', cordon: 'casilla-cordon.webp', piscina: 'casilla-piscina.webp', laberinto: 'casilla-laberinto.webp', karaoke: 'casilla-karaoke.webp', globo: 'casilla-globo.webp', meta: 'casilla-meta.webp' };
+const IMGF = { oca: IQI('icono-oca.webp'), puente: IQI('casilla-puente.webp'), dado: IQI('casilla-dado.webp'), cordon: IQI('casilla-cordon.webp'), piscina: IQI('casilla-piscina.webp'), laberinto: IQI('casilla-laberinto.webp'), karaoke: IQI('casilla-karaoke.webp'), globo: IQI('casilla-globo.webp'), meta: IQI('casilla-meta.webp') };
 const I = Object.fromEntries(Object.entries(IMGF).map(([k, f]) => [k, `<img src="${f}" alt="" draggable="false">`]));
 const NAMES = { oca: 'La Oca', puente: 'El Puente', dado: 'Los Dados', cordon: 'El cordón VIP', piscina: 'La piscina de bolas', laberinto: 'El laberinto', karaoke: 'El karaoke', globo: 'El globo pinchado', meta: '¡La gran fiesta!' };
 const INFO = {

@@ -8,9 +8,9 @@ const BALLS = {
   basketazul: { n: 'baloncesto azul' }, amarillo: { n: 'fútbol amarillo' }, tenismorado: { n: 'tenis morado' }, futbolnaranja: { n: 'fútbol naranja' },
 };
 const KEYS = Object.keys(BALLS);
-const ball = k => `<img class="bs" src="pelota-${k}.webp" alt="${BALLS[k].n}" draggable="false">`;
-const im = (k, x, y, s) => `<image href="pelota-${k}.webp" x="${x}" y="${y}" width="${s}" height="${s}"/>`;
-const glass = (x, y, w, h) => `<image href="tube.webp" x="${x - 2}" y="${y - 6}" width="${w + 4}" height="${h + 8}" preserveAspectRatio="none"/>`;
+const ball = k => `<img class="bs" src="${IQI(`pelota-${k}.webp`)}" alt="${BALLS[k].n}" draggable="false">`;
+const im = (k, x, y, s) => `<image href="${IQI(`pelota-${k}.webp`)}" x="${x}" y="${y}" width="${s}" height="${s}"/>`;
+const glass = (x, y, w, h) => `<image href="${IQI('tube.webp')}" x="${x - 2}" y="${y - 6}" width="${w + 4}" height="${h + 8}" preserveAspectRatio="none"/>`;
 const tb = (x, ks, up) => `${glass(x, 18, 36, 104)}${ks.map((k, i) => im(k, x + 2, 86 - i * 31, 32)).join('')}${up ? im(up, x + 2, -16, 32) : ''}`;
 export const HELP = { title: 'Pelotas', steps: [
   { t: 'Cada deporte en su tubo', d: 'Deja en cada tubo 4 pelotas iguales.', pic: 'icono-pelotas.webp' },
@@ -55,8 +55,8 @@ export function mount(root, api) {
   .pb .pill{background:var(--card);border:2px solid var(--line);border-radius:99px;padding:4px 12px;font-weight:800;font-size:14px;white-space:nowrap}
   .pb .pill.lv{background:var(--acc);color:var(--onacc);border-color:transparent}
   .pb .rack{flex:1;width:min(560px,100%);display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:var(--gp) calc(var(--b)*.22);padding-top:calc(var(--b)*1.1)}
-  .pb .tb{width:calc(var(--b)*1.24);height:calc(var(--b)*(var(--cap)*.99 + .95));position:relative;border-style:solid;border-width:calc(var(--b)*.5) 0 calc(var(--b)*.6);border-color:transparent;border-image:url(tube.webp) 64 0 78 fill / calc(var(--b)*.5) 0 calc(var(--b)*.6) stretch;box-sizing:border-box;cursor:pointer;transition:transform .15s,filter .3s;isolation:isolate}
-  .pb .tb::after{content:"";position:absolute;inset:calc(var(--b)*-.5) 0 calc(var(--b)*-.6);border-style:solid;border-color:transparent;border-image:url(tubefront.webp) 64 0 78 fill / calc(var(--b)*.5) 0 calc(var(--b)*.6) stretch;z-index:3;pointer-events:none}
+  .pb .tb{width:calc(var(--b)*1.24);height:calc(var(--b)*(var(--cap)*.99 + .95));position:relative;border-style:solid;border-width:calc(var(--b)*.5) 0 calc(var(--b)*.6);border-color:transparent;border-image:url(${IQI('tube.webp')}) 64 0 78 fill / calc(var(--b)*.5) 0 calc(var(--b)*.6) stretch;box-sizing:border-box;cursor:pointer;transition:transform .15s,filter .3s;isolation:isolate}
+  .pb .tb::after{content:"";position:absolute;inset:calc(var(--b)*-.5) 0 calc(var(--b)*-.6);border-style:solid;border-color:transparent;border-image:url(${IQI('tubefront.webp')}) 64 0 78 fill / calc(var(--b)*.5) 0 calc(var(--b)*.6) stretch;z-index:3;pointer-events:none}
   .pb .tb::before{content:"";position:absolute;left:-8%;right:-8%;bottom:-6px;height:14px;border-radius:50%;background:radial-gradient(ellipse,#5a3a1a40,#5a3a1a00 70%);z-index:-1}
   .pb .tb.full{filter:drop-shadow(0 0 10px color-mix(in srgb,var(--acc3) 90%,transparent))}
   .pb .bs{width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}

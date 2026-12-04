@@ -27,17 +27,17 @@ function numCard(r, s) {
     <text x="${r === 10 ? 15 : 14}" y="25" font-size="${r === 10 ? 19 : 22}" font-weight="800" text-anchor="middle" fill="${c}" font-family="'Nunito',sans-serif" letter-spacing="-1">${RK[r]}</text>${pip(s, 14, 36, 11)}
     ${body}<text x="${r === 10 ? 79 : 81}" y="129" font-size="${r === 10 ? 15 : 17}" font-weight="800" text-anchor="middle" fill="${c}" font-family="'Nunito',sans-serif" letter-spacing="-1">${RK[r]}</text>${pip(s, 91, 123, 9)}</svg>`;
 }
-const face = c => `<img class="cs" src="naipe-${RK[c.r]}${c.s}.webp" alt="${RK[c.r]} de ${NAME[c.s]}" draggable="false">`; // dibujos de Elisabeth
-const BACK = '<img class="cs" src="naipe-back.webp" alt="" draggable="false">';
+const face = c => `<img class="cs" src="${IQI(`naipe-${RK[c.r]}${c.s}.webp`)}" alt="${RK[c.r]} de ${NAME[c.s]}" draggable="false">`; // dibujos de Elisabeth
+const BACK = `<img class="cs" src="${IQI('naipe-back.webp')}" alt="" draggable="false">`;
 
 /* dibujitos del manual */
-const mini = (r, s, x, y, w = 46) => `<image href="naipe-${RK[r]}${s}.webp" x="${x}" y="${y}" width="${w}" height="${w * 1.4}"/>`;
-const fimg = (n, x, y, w = 46) => `<image href="naipe-${n}.webp" x="${x}" y="${y}" width="${w}" height="${w * 1.4}"/>`;
+const mini = (r, s, x, y, w = 46) => `<image href="${IQI(`naipe-${RK[r]}${s}.webp`)}" x="${x}" y="${y}" width="${w}" height="${w * 1.4}"/>`;
+const fimg = (n, x, y, w = 46) => `<image href="${IQI(`naipe-${n}.webp`)}" x="${x}" y="${y}" width="${w}" height="${w * 1.4}"/>`;
 const arrow = (x1, y1, x2, y2) => `<path d="M${x1} ${y1}Q${(x1 + x2) / 2} ${Math.min(y1, y2) - 22} ${x2} ${y2}" fill="none" stroke="#064456" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6"/><circle cx="${x2}" cy="${y2}" r="4.5" fill="#064456"/>`;
 export const HELP = { title: 'Solitario', steps: [
   { t: 'Sube las cartas del As al Rey', d: 'Gana quien lleve las 52 cartas arriba: un montón por palo, empezando por el As.', img: `<svg viewBox="0 0 220 130">${mini(1, 'H', 14, 30)}${mini(2, 'H', 62, 30)}${mini(3, 'H', 110, 30)}<text x="172" y="78" font-size="26" text-anchor="middle">…</text>${fimg('KH', 166, 30, 46)}</svg>` },
   { t: 'Abajo, alterna colores', d: 'En las columnas, pon una carta sobre otra un número mayor y de otro color (un 6 negro sobre un 7 rojo). Solo un Rey va en un hueco vacío.', img: `<svg viewBox="0 0 220 130">${mini(7, 'H', 50, 6, 52)}${mini(6, 'S', 50, 34, 52)}${mini(5, 'D', 50, 62, 52)}${mini(4, 'C', 138, 30, 52)}${arrow(158, 32, 78, 70)}</svg>` },
-  { t: 'Toca o arrastra', d: 'Toca una carta y va sola a su mejor sitio, o arrástrala tú. Toca el mazo para sacar cartas nuevas.', img: `<svg viewBox="0 0 220 130"><image href="naipe-back.webp" x="34" y="26" width="52" height="73"/>${mini(9, 'C', 104, 26, 52)}<text x="160" y="72" font-size="34">👆</text></svg>` },
+  { t: 'Toca o arrastra', d: 'Toca una carta y va sola a su mejor sitio, o arrástrala tú. Toca el mazo para sacar cartas nuevas.', img: `<svg viewBox="0 0 220 130"><image href="${IQI('naipe-back.webp')}" x="34" y="26" width="52" height="73"/>${mini(9, 'C', 104, 26, 52)}<text x="160" y="72" font-size="34">👆</text></svg>` },
 ] };
 
 export function mount(root, api) {

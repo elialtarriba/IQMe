@@ -121,7 +121,7 @@ const store = {
     } catch {}
     try { // 2) en GitHub Pages: Firebase, si firebase-config.js tiene datos
       const cfg = (await import('./firebase-config.js')).default;
-      if (cfg && cfg.projectId) { const api = await wait(fbAdapter(cfg), 9000); await wait(api.doc('meta/ping').get(), 8000); this.db = api; this.cloud = true; this.where = 'firebase'; return this.online(); }
+      if (cfg && cfg.projectId) { const api = await wait(fbAdapter(cfg), 9000); await wait(api.doc('meta/ping').get(), 5000); this.db = api; this.cloud = true; this.where = 'firebase'; return this.online(); }
     } catch (e) { console.warn('IQMe sin nube:', e); }
     this.db = null; this.cloud = false; this.offline = ls.get('iqme.wasCloud', false); // 3) solo este dispositivo (o sin conexión de momento)
   },
@@ -180,13 +180,16 @@ function showSaying(next) { if (next) sayI = (sayI + 1 + Math.floor(Math.random(
 
 /* ---------- PANTALLAS ---------- */
 function show(id) { for (const s of document.querySelectorAll('.scr')) s.classList.toggle('hide', s.id !== id); scrollTo(0, 0); }
-async function loadTheme() { const t = await api.getProg('theme'); if (t && t.skin) { if (t.custom) { state.custom = Object.assign({}, DEF_CUSTOM, t.custom); ls.set('iqme.custom', state.custom); } if (t.skin !== state.skin || t.skin === 'custom') setSkin(t.skin); } }
+async function loadTheme() { const t = await within(api.getProg('theme'), 2500, null); if (t && t.skin) { if (t.custom) { state.custom = Object.assign({}, DEF_CUSTOM, t.custom); ls.set('iqme.custom', state.custom); } if (t.skin !== state.skin || t.skin === 'custom') setSkin(t.skin); } }
+const within = (p, ms, d) => Promise.race([Promise.resolve(p).catch(() => d), new Promise(r => setTimeout(() => r(d), ms))]); // si la nube tarda, seguimos sin esperar
 async function goHome() {
   if (state.game?.unmount) state.game.unmount(); state.game = null; state.report = null;
   offBadge(); $('#hello').textContent = '¡Hola, ' + state.me.name + '!'; showSaying(false); show('home');
-  const n = (await store.reports(state.me.k).catch(() => [])).length;
-  const img = { park: 'icono-atasco.webp', c4: 'icono-4enraya.webp', oca: 'icono-oca.webp', parejas: 'icono-parejas.webp', stroop: 'icono-colores.webp', reflex: 'icono-reflejos.webp', sudoku: 'icono-sudoku.webp', pelotas: 'icono-pelotas.webp', solitario: 'icono-solitario.webp', parchis: 'icono-parchis.webp' };
-  const order = ls.get('iqme.order.' + state.me.k, null) || (await api.getProg('home')).order || [];
+  const n = ls.get('iqme.r.' + state.me.k, []).length; // número rápido; luego se actualiza desde la nube
+  const img = { park: IQI('icono-atasco.webp'), c4: IQI('icono-4enraya.webp'), oca: IQI('icono-oca.webp'), parejas: IQI('icono-parejas.webp'), stroop: IQI('icono-colores.webp'), reflex: IQI('icono-reflejos.webp'), sudoku: IQI('icono-sudoku.webp'), pelotas: IQI('icono-pelotas.webp'), solitario: IQI('icono-solitario.webp'), parchis: IQI('icono-parchis.webp') };
+  const order = ls.get('iqme.order.' + state.me.k, null) || [];
+  if (!ls.get('iqme.order.' + state.me.k, null) && !goHome.fetched) { goHome.fetched = 1; within(api.getProg('home'), 4000, {}).then(p => { if (p?.order?.length && state.me && !$('#home').classList.contains('hide')) { ls.set('iqme.order.' + state.me.k, p.order); goHome(); } }); }
+  within(store.reports(state.me.k), 5000, null).then(L => { if (!L) return; const b = $('[data-go=reports] .badge'); if (L.length && !b) $('[data-go=reports] span:last-of-type')?.insertAdjacentHTML('afterend', `<em class="badge">${L.length}</em>`); else if (b) b.textContent = L.length; });
   const games = [...GAMES].sort((x, y) => { const i = order.indexOf(x.id), j = order.indexOf(y.id); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
   const grip = '<span class="grip" aria-label="Arrastrar para ordenar"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></svg></span>';
   $('#glist').innerHTML = `<div class="sep">Juegos <small style="font-family:var(--fb);font-weight:700;font-size:12px">· arrastra los puntitos para ordenarlos</small></div><div id="gl">` + games.map(g => `<button class="k3 row" data-g="${g.id}"><img src="${img[g.id]}" alt=""><span class="tx"><b>${g.name}</b><span>${g.short}</span><em>${g.tag}</em></span>${grip}</button>`).join('') + '</div>' +
@@ -194,6 +197,7 @@ async function goHome() {
     (state.me.admin ? `<button class="k3 wide gold" data-go="admin"><span class="ic">👑</span><span><b>Administración</b><span>Jugadores, PIN y accesos</span></span></button>` : '') +
     `<button class="k3 wide" data-go="config"><span class="ic">${ICONS.cfg}</span><span><b>Configuración</b><span>Temas, sonido y salir</span></span></button>`;
   sortable($('#gl'));
+  if (!goHome.pre) { goHome.pre = 1; setTimeout(() => Object.keys(IMGPACK).reduce((p, id) => p.then(() => loadImgs(id)), Promise.resolve()), 2500); } // después, en segundo plano, el resto de imágenes
 }
 /* ---------- ORDENAR JUEGOS ARRASTRANDO ---------- */
 let dragged = 0;
@@ -222,12 +226,22 @@ function sortable(list) {
   list.addEventListener('pointerup', end); list.addEventListener('pointercancel', end);
   list.addEventListener('click', e => { if (e.target.closest('.grip') || Date.now() - dragged < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
 }
+let hgN = 0; // reloj de arena: sale si algo tarda más de medio segundo
+function waitFor(p, text = 'Cargando…', delay = 450) {
+  hgN++; const t = setTimeout(() => { $('#hgwT').textContent = text; $('#hgw').classList.remove('hide'); }, delay);
+  return Promise.resolve(p).finally(() => { clearTimeout(t); if (--hgN <= 0) { hgN = 0; $('#hgw').classList.add('hide'); } });
+}
+const IMGPACK = { solitario: 1, pelotas: 1, parejas: 1, oca: 1, parchis: 1 }, imgDone = {};
+function loadImgs(id) { // las imágenes de cada juego solo se descargan al abrirlo
+  if (!IMGPACK[id]) return Promise.resolve();
+  return imgDone[id] = imgDone[id] || new Promise(r => { const sc = document.createElement('script'); sc.src = `imagenes-${id}.js`; sc.onload = r; sc.onerror = () => { delete imgDone[id]; r(); }; document.head.appendChild(sc); });
+}
 async function openGame(id) {
   const g = GAMES.find(x => x.id === id);
   show('game'); $('#gtitle').textContent = g.name; $('#gbody').innerHTML = '<div class="empty">Abriendo el juego…</div>';
   setReady(null);
   try {
-    const mod = await import(g.mod);
+    const mod = await waitFor(loadImgs(id).then(() => import(g.mod)), 'Abriendo ' + g.name + '…'); // primero las imágenes, luego el juego
     $('#gbody').innerHTML = '';
     state.game = mod.mount($('#gbody'), api);
     state.help = mod.HELP;
@@ -236,7 +250,7 @@ async function openGame(id) {
 }
 function showHelp() {
   const h = state.help; if (!h) return;
-  modal(`<h2>📖 Instrucciones · ${esc(h.title)}</h2><div class="howto">${h.steps.map((s, i) => `<div class="hs"><div class="pic">${s.pic ? `<img src="${s.pic}" alt="">` : s.img}</div><div class="tx"><b><i>${i + 1}</i>${s.t}</b><p>${s.d}</p></div></div>`).join('')}</div><div class="howto-end"><span style="font-size:22px">💡</span>Al terminar, la bombilla de arriba se ilumina: púlsala y el psicólogo te dirá cómo lo has hecho.</div><div class="acts"><button class="btn" data-close>¡A jugar!</button></div>`);
+  modal(`<h2>📖 Instrucciones · ${esc(h.title)}</h2><div class="howto">${h.steps.map((s, i) => `<div class="hs"><div class="pic">${s.pic ? `<img src="${IQI(s.pic)}" alt="">` : s.img}</div><div class="tx"><b><i>${i + 1}</i>${s.t}</b><p>${s.d}</p></div></div>`).join('')}</div><div class="howto-end"><span style="font-size:22px">💡</span>Al terminar, la bombilla de arriba se ilumina: púlsala y el psicólogo te dirá cómo lo has hecho.</div><div class="acts"><button class="btn" data-close>¡A jugar!</button></div>`);
 }
 function setReady(r) { state.report = r; const b = $('#grep'); b.disabled = !r; b.classList.toggle('glow', !!r); }
 function showReport(r) {
@@ -247,7 +261,7 @@ function showReport(r) {
 }
 async function showReports() {
   show('reports'); $('#rlist').innerHTML = '<div class="empty">Abriendo tu expediente…</div>';
-  let a = []; try { a = await store.reports(state.me.k); } catch {}
+  let a = []; try { a = await waitFor(store.reports(state.me.k), 'Abriendo tu diván…'); } catch {}
   if (!a.length) { $('#rlist').innerHTML = `<div class="empty">${DOC_SVG}<p>Aún no hay informes.<br>Juega una partida y pulsa la bombilla cuando se ilumine.</p></div>`; return; }
   const df = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   $('#rlist').innerHTML = a.map(r => { const g = GAMES.find(x => x.id === r.game) || GAMES[0];
@@ -277,7 +291,7 @@ function editor() {
 
 /* ---------- API para los juegos ---------- */
 const api = {
-  sound, toast, confetti, fireworks, cheer, modal, esc,
+  sound, toast, confetti, fireworks, cheer, modal, esc, wait: waitFor,
   get me() { return state.me; },
   skin() { return SKINS[state.skin]; },
   store, getProg: g => store.getProg(state.me.k, g).catch(() => ({})), setProg: (g, v) => store.setProg(state.me.k, g, v).catch(() => {}),
@@ -308,7 +322,7 @@ async function showAdmin() {
   if (store.offline && !store.cloud) return toast('📴 La administración necesita conexión a internet');
   if (!state.me?.admin) return goHome();
   show('admin'); const L = $('#alist'); L.innerHTML = '<div class="empty">Cargando jugadores…</div>';
-  let us = [], sets = {}; try { us = await store.allP(); sets = await store.getSettings().catch(() => ({})); } catch (e) { L.innerHTML = '<div class="empty">No he podido leer los jugadores.</div>'; return; }
+  let us = [], sets = {}; try { [us, sets] = await waitFor(Promise.all([store.allP(), store.getSettings().catch(() => ({}))]), 'Cargando jugadores…'); } catch (e) { L.innerHTML = '<div class="empty">No he podido leer los jugadores.</div>'; return; }
   const authed = store.adminAuthed(), fb = store.where === 'firebase', sec = {};
   if (authed) await Promise.all(us.map(async u => { sec[u.k] = await store.getSecret(u.k).catch(() => null); if (u.pw) { if (!sec[u.k]) { sec[u.k] = { name: u.name, pw: u.pw }; await store.setSecret(u.k, sec[u.k]).catch(() => {}); } const { k: _, pw, ...doc } = u; await store.setP(u.k, doc).catch(() => {}); delete u.pw; } }));
   let invWord = ''; if (authed) invWord = (await store.getSecret('_invitacion').catch(() => null))?.word || '';
@@ -353,7 +367,7 @@ $('#lform').addEventListener('submit', async e => {
   if (!name || !pass) return; $('#lmsg').textContent = 'Un momento…';
   const k = store.key(name), h = await store.hash('iqme|' + k + '|' + pass);
   try {
-    let p = await store.getP(k);
+    let p = await waitFor(store.getP(k), 'Se está cargando tu usuario…');
     if (p && p.hash !== h) { $('#lmsg').textContent = 'Ese PIN no es el de ' + name + '. Prueba otra vez.'; sound('bump'); return; }
     if (k === ADMIN.k) { // la administradora necesita además su contraseña (mínimo 9 caracteres)
       const L = $('#lpw2L'), pw2 = $('#lpw2').value;
@@ -415,7 +429,7 @@ function showNet() {
   const off = !navigator.onLine || (store.offline && !store.cloud), ready = !!navigator.serviceWorker?.controller, n = pendCount();
   const ok = ['icono-atasco.webp|Atasco', 'icono-sudoku.webp|Sudoku', 'icono-pelotas.webp|Pelotas', 'icono-colores.webp|Colores locos', 'icono-reflejos.webp|Reflejos', 'icono-4enraya.webp|4 en raya contra IQMe', 'icono-oca.webp|La Oca contra IQMe', 'icono-parejas.webp|Parejas sola o contra IQMe', 'icono-solitario.webp|Solitario', 'icono-parchis.webp|Parchís con IQMe o en el móvil'];
   modal(`<div class="netm"><div class="nh ${off ? 'off' : 'ok'}">${netIcon(off)}<div><h2>${off ? 'Estás sin conexión' : 'Estás conectada'}</h2><p>${off ? 'No pasa nada: puedes seguir jugando.' : ready ? '✅ IQMe ya está guardada en este móvil: también funciona sin internet.' : '⏳ Abre IQMe desde su web con internet y se guardará sola en el móvil para jugar sin conexión.'}</p></div></div>
-    <h3>✅ Funcionan sin internet</h3><div class="ng">${ok.map(x => { const [i, t] = x.split('|'); return `<span><img src="${i}" alt="">${t}</span>`; }).join('')}</div>
+    <h3>✅ Funcionan sin internet</h3><div class="ng">${ok.map(x => { const [i, t] = x.split('|'); return `<span><img src="${IQI(i)}" alt="">${t}</span>`; }).join('')}</div>
     <h3>📶 Necesitan internet</h3><p class="note" style="text-align:left;margin:0">Partidas online con amigos, crear un usuario nuevo y la administración.</p>
     <h3>☁️ Tus partidas</h3><p class="note" style="text-align:left;margin:0">${n ? `Tienes <b>${n}</b> cosa${n === 1 ? '' : 's'} jugada${n === 1 ? '' : 's'} sin conexión. Se subirá${n === 1 ? '' : 'n'} a la nube sola${n === 1 ? '' : 's'} cuando vuelva internet.` : off ? 'Lo que juegues se guarda en el móvil y se sube a la nube cuando vuelva internet.' : store.cloud ? 'Todo está guardado en la nube.' : 'Se guarda en este dispositivo.'}</p>
     <p class="note" style="text-align:left">📲 Consejo: en Safari pulsa Compartir → «Añadir a pantalla de inicio» y tendrás IQMe como una app.</p>
@@ -432,5 +446,6 @@ if ('serviceWorker' in navigator && /github\.io$|^localhost$|^127\./.test(locati
   await store.init();
   $('#lstore').textContent = store.cloud ? 'Tus partidas se guardarán en la nube de IQMe.' : store.offline ? '📴 Sin conexión: puedes jugar igual. Se guardará en el móvil y se subirá a la nube cuando vuelva internet.' : 'Modo sin conexión: se guardará solo en este dispositivo.';
   offBadge();
-  if (last && last.k !== ADMIN.k) { const p = await store.getP(last.k).catch(() => null); if (p && !p.blocked) { state.me = { ...last, admin: last.k === ADMIN.k }; p.lastSeen = Date.now(); store.setP(last.k, p).catch(() => {}); await loadTheme(); goHome(); } }
+  if (last && last.k !== ADMIN.k) { const p = (await within(store.getP(last.k), 4000, null)) || ls.get('iqme.p.' + last.k, null); if (p && !p.blocked) { state.me = { ...last, admin: last.k === ADMIN.k }; p.lastSeen = Date.now(); store.setP(last.k, p).catch(() => {}); await loadTheme(); return goHome(); } }
+  show('login');
 })();

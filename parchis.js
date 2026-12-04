@@ -40,7 +40,7 @@ export function mount(root, api) {
   .px .pl span{display:flex;align-items:center;gap:6px;background:var(--card);border:2px solid var(--line);border-radius:99px;padding:3px 10px 3px 4px;font-weight:800;font-size:13.5px}
   .px .pl span.on{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 30%,transparent)}
   .px .pl i{width:20px;height:20px;border-radius:50%;border:2px solid #0003}.px .pl small{color:var(--soft)}
-  .px .bw{position:relative;isolation:isolate;width:min(100%,62vh,560px);aspect-ratio:1;flex:none;border-radius:6%;background:url(parchis-tablero.webp) center/100% 100%;box-shadow:0 10px 24px #4a2e1233;touch-action:manipulation}
+  .px .bw{position:relative;isolation:isolate;width:min(100%,62vh,560px);aspect-ratio:1;flex:none;border-radius:6%;background:url(${IQI('parchis-tablero.webp')}) center/100% 100%;box-shadow:0 10px 24px #4a2e1233;touch-action:manipulation}
   .px .mk{position:absolute;transform:translate(-50%,-50%);pointer-events:none;display:grid;place-items:center;color:#d4a017;font-size:calc(var(--s)*.5);text-shadow:0 1px 0 #fff}
   .px .st{position:absolute;transform:translate(-50%,-50%);border-radius:5px;pointer-events:none;opacity:.55}
   .px .pc{position:absolute;width:calc(var(--s)*.82);height:calc(var(--s)*.82);transform:translate(-50%,-58%);border-radius:50%;transition:left .16s ease,top .16s ease;pointer-events:none;

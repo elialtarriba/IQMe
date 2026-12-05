@@ -32,7 +32,7 @@ const figSola = f => `<svg viewBox="0 0 100 100" class="fg">${forma(f, 50, 50, 6
 
 export const HELP = { title: 'Reto de ingenio', steps: [
   { t: 'Tres tipos de reto', d: 'Patrones (la figura que falta), Deducción (ordenar con pistas) y Giros (la misma pieza vista girada).', pic: 'icono-ingenio.webp' },
-  { t: 'Practicar', d: 'Tú eliges el tipo. Después de cada respuesta ves la solución y por qué. Si aciertas, sube la dificultad.', img: `<svg viewBox="0 0 220 130"><rect x="20" y="15" width="80" height="80" rx="12" fill="#fff8ea" stroke="#d9bf93" stroke-width="3"/>${forma('triangulo', 60, 55, 50, 'ocre')}<text x="150" y="68" text-anchor="middle" font-size="34">✔</text></svg>` },
+  { t: 'Practicar', d: 'Eliges cuántas preguntas (10, 20 o 30) y el tipo. Arrastra la pieza hasta el hueco y encaja con un clic (o tócala). Después de cada respuesta ves la solución y por qué. Si aciertas, sube la dificultad.', img: `<svg viewBox="0 0 220 130"><rect x="20" y="15" width="80" height="80" rx="12" fill="#fff8ea" stroke="#d9bf93" stroke-width="3"/>${forma('triangulo', 60, 55, 50, 'ocre')}<text x="150" y="68" text-anchor="middle" font-size="34">✔</text></svg>` },
   { t: 'Evaluación piloto', d: '30 preguntas fijas, sin pistas. Al final ves tus aciertos por bloque, por ejemplo «Patrones: 8 de 10». No es un test de CI.', img: `<svg viewBox="0 0 220 130"><text x="110" y="58" text-anchor="middle" font-size="22" font-weight="800" fill="#1d6b73">Patrones: 8 de 10</text><text x="110" y="92" text-anchor="middle" font-size="15" font-weight="700" fill="#a8741c">versión piloto</text></svg>` },
 ] };
 
@@ -74,6 +74,13 @@ export function mount(root, api) {
   .ig .res{display:grid;gap:8px}.ig .res div{display:flex;justify-content:space-between;align-items:center;background:#fff8ea;border:2px solid #e2d2b4;border-radius:16px;padding:12px 16px;font:800 19px var(--fh);color:${INK}}.ig .res div span{color:${PET}}
   .ig ol.ins{margin:0;padding-left:22px;display:grid;gap:6px;color:${INK};font-size:15px;line-height:1.4}
   .ig .note{color:#8a6c4d;font-size:13.5px;text-align:center;margin:0}
+  .ig .op{touch-action:none;-webkit-user-select:none;user-select:none}.ig .op.lift{opacity:.35}
+  .ig [data-drop].hov{outline:4px solid #3e9a5a;outline-offset:2px;background:#eaf6e6}
+  .ig [data-drop].fill{border:3px solid ${PET};background:#fbf4e4;color:inherit;animation:igPop .35s}.ig .slot.fill .fg{width:78%;height:78%}
+  @keyframes igPop{40%{transform:scale(1.12)}}
+  .igGhost{position:fixed;z-index:999;pointer-events:none;width:86px;height:86px;margin:-43px 0 0 -43px;border-radius:16px;background:#fbf4e4;border:3px solid ${PET};box-shadow:0 12px 22px #0005;display:grid;place-items:center;transform:rotate(-4deg) scale(1.05)}.igGhost .fg{width:80%;height:80%}
+  .ig .cnt{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ig .cnt b{font-size:14.5px;color:#6e5a44}.ig .cnt button{min-width:52px;padding:6px 12px;border-radius:99px;border:2px solid #d9bf93;background:#fff8ea;font:800 15px var(--fh);color:${INK}}.ig .cnt button.on{background:${PET};color:#fff;border-color:${PET}}
+  .ig .tip{font-size:13.5px;color:#8a6c4d;text-align:center;margin:-4px 0 0;font-weight:700}
   .ig .pencil{display:block;margin:-6px auto 0;width:120px;height:26px}
   </style><div class="ig" id="ig"></div>`;
   const box = root.querySelector('#ig');
@@ -92,7 +99,7 @@ export function mount(root, api) {
     modo = null; E = null; cur = null;
     const ev = prog.evals || [];
     box.innerHTML = `<div class="card" style="text-align:center"><img class="hero" src="${IQI('icono-ingenio.webp')}" alt=""><h3>Reto de ingenio</h3><p>Patrones, deducción y giros. Practica a tu ritmo o haz la evaluación piloto.</p>${lapiz}</div>
-      <div class="card"><h3>🧩 Practicar</h3><p>Ves la solución y la explicación después de cada respuesta.</p>
+      <div class="card"><h3>🧩 Practicar</h3><p>Ves la solución y la explicación después de cada respuesta.</p><div class="cnt"><b>¿Cuántas preguntas?</b>${[10, 20, 30].map(n => `<button data-n="${n}" class="${(prog.n || 20) === n ? 'on' : ''}">${n}</button>`).join('')}</div>
         ${[['patron', 'Patrones visuales', 'Completa la cuadrícula'], ['logica', 'Deducción lógica', 'Ordena con pistas'], ['giro', 'Rotación mental', 'La misma pieza, girada'], ['mezcla', 'De todo un poco', 'Los tres tipos, alternados']].map(([t, n, d]) => `<button class="big" data-p="${t}"><span class="ic">${icono(t)}</span><span><b>${n}</b><small>${d}${t !== 'mezcla' && prog.nivel?.[t] ? ` · nivel ${prog.nivel[t]}` : ''}</small></span><em>›</em></button>`).join('')}</div>
       <div class="card"><h3>📋 Evaluación <span class="tag">versión piloto</span></h3><p>30 preguntas fijas (10 por bloque), iguales para todos y sin pistas. Al final ves tus aciertos por bloque. No es un test de CI ni te compara con nadie.</p>
         <button class="btn" data-a="ev">Empezar la evaluación</button>${ev.length ? `<button class="btn ghost" data-a="evh">Mis evaluaciones (${ev.length})</button>` : ''}</div>`;
@@ -100,7 +107,7 @@ export function mount(root, api) {
 
   /* ---------- practicar ---------- */
   function practicar(t) {
-    modo = 'p'; P = { tipo: t, mezcla: t === 'mezcla', nivel: 1, racha: 0, fallos: 0, hechas: 0, aciertos: 0, log: [], t0: Date.now() };
+    modo = 'p'; P = { total: prog.n || 20, tipo: t, mezcla: t === 'mezcla', nivel: 1, racha: 0, fallos: 0, hechas: 0, aciertos: 0, log: [], t0: Date.now() };
     siguienteP();
   }
   function siguienteP() {
@@ -110,15 +117,15 @@ export function mount(root, api) {
     pintar();
   }
   function cabecera() {
-    if (modo === 'p') return `<div class="top"><span class="pill lv">${BLOQUES[cur.tipo]}</span><span class="pill">Nivel ${cur.nivel} de 5</span><span class="pill">✔ ${P.aciertos}/${P.hechas}</span><button class="pill" data-a="snd">${api.soundOn() ? '🔊' : '🔇'}</button><button class="pill" data-a="fin">Terminar</button></div>`;
+    if (modo === 'p') return `<div class="top"><span class="pill lv">${BLOQUES[cur.tipo]}</span><span class="pill">Pregunta ${Math.min(P.total, P.hechas + (respondido ? 0 : 1))} de ${P.total}</span><span class="pill">Nivel ${cur.nivel} de 5</span><span class="pill">✔ ${P.aciertos}</span><button class="pill" data-a="snd">${api.soundOn() ? '🔊' : '🔇'}</button><button class="pill" data-a="fin">Terminar</button></div><div class="prog"><i style="width:${P.hechas / P.total * 100}%"></i></div>`;
     const n = E.i - E.ini + 1, tot = EVAL_ITEMS.filter(x => x.tipo === cur.tipo).length;
-    return `<div class="top"><span class="pill lv">${BLOQUES[cur.tipo]}</span><span class="pill">Pregunta ${n} de ${tot}</span><span class="tag" style="align-self:center">piloto ${EVAL_VERSION}</span></div><div class="prog"><i style="width:${E.i / EVAL_ITEMS.length * 100}%"></i></div>`;
+    return `<div class="top"><span class="pill lv">${BLOQUES[cur.tipo]}</span><span class="pill">Pregunta ${n} de ${tot}</span><span class="tag" style="align-self:center">piloto ${EVAL_VERSION}</span><button class="pill" data-a="snd">${api.soundOn() ? '🔊' : '🔇'}</button></div><div class="prog"><i style="width:${E.i / EVAL_ITEMS.length * 100}%"></i></div>`;
   }
   function cuerpo(it) {
-    if (it.tipo === 'patron') return `<p class="ask">¿Qué casilla falta?</p><div class="board" style="max-width:310px;margin:0 auto"><div class="grid3">${it.celdas.map(c => c ? `<div class="tile">${celda(c)}</div>` : '<div class="tile q">?</div>').join('')}</div></div>`;
-    if (it.tipo === 'logica') return `<div class="board"><div class="row" style="padding-bottom:22px">${Array.from({ length: it.figs.length }, (_, i) => `<div class="slot ${i + 1 === it.k ? 'q' : ''}">${i + 1 === it.k ? '?' : ''}<small>${i + 1}</small></div>`).join('')}</div></div>
+    if (it.tipo === 'patron') return `<p class="ask">¿Qué casilla falta?</p><div class="board" style="max-width:310px;margin:0 auto"><div class="grid3">${it.celdas.map(c => c ? `<div class="tile">${celda(c)}</div>` : '<div class="tile q" data-drop>?</div>').join('')}</div></div>`;
+    if (it.tipo === 'logica') return `<div class="board"><div class="row" style="padding-bottom:22px">${Array.from({ length: it.figs.length }, (_, i) => `<div class="slot ${i + 1 === it.k ? 'q' : ''}" ${i + 1 === it.k ? 'data-drop' : ''}>${i + 1 === it.k ? '?' : ''}<small>${i + 1}</small></div>`).join('')}</div></div>
       <ol class="clues">${it.pistas.map(o => `<li>${BK.textoPista(o)}</li>`).join('')}</ol><p class="ask">¿Qué figura está en la posición ${it.k}?</p>`;
-    if (it.tipo === 'giro') return `<div class="board"><div class="model"><b>Modelo</b><div class="tile">${piezaSVG(it.pieza)}</div></div></div><p class="ask">¿Cuál es la misma pieza, solo girada?</p>`;
+    if (it.tipo === 'giro') return `<div class="board"><div class="model"><b>Modelo</b><div class="tile">${piezaSVG(it.pieza)}</div><b>→</b><div class="tile q" data-drop>?</div></div></div><p class="ask">¿Cuál es la misma pieza, solo girada?</p>`;
   }
   function opciones(it) {
     const n = it.opciones.length;
@@ -126,8 +133,17 @@ export function mount(root, api) {
     return `<div class="ops ${n === 4 ? 'o4' : n === 5 ? 'o5' : ''}">${it.opciones.map((o, i) => `<button class="op" data-o="${i}"><i>${LET[i]}</i>${it.tipo === 'patron' ? celda(o) : piezaSVG(o)}</button>`).join('')}</div>`;
   }
   function pintar(fb) {
-    box.innerHTML = cabecera() + cuerpo(cur) + opciones(cur) + (fb || `<button class="btn conf" data-a="ok" ${eleccion < 0 ? 'disabled' : ''}>Confirmar</button>`);
-    if (eleccion >= 0) box.querySelector(`[data-o="${eleccion}"]`)?.classList.add('sel');
+    box.innerHTML = cabecera() + cuerpo(cur) + (fb ? '' : '<p class="tip">👆 Arrastra la pieza hasta el hueco (o tócala)</p>') + opciones(cur) + (fb || `<button class="btn conf" data-a="ok" ${eleccion < 0 ? 'disabled' : ''}>Confirmar</button>`);
+    if (eleccion >= 0) { box.querySelector(`[data-o="${eleccion}"]`)?.classList.add('sel'); llenar(false); }
+  }
+  function llenar(anim = true) { // pone la pieza elegida en el hueco
+    const h = box.querySelector('[data-drop]'); if (!h || eleccion < 0) return; const o = cur.opciones[eleccion];
+    h.innerHTML = (cur.tipo === 'patron' ? celda(o) : cur.tipo === 'giro' ? piezaSVG(o) : figSola(o)) + (cur.tipo === 'logica' ? `<small>${cur.k}</small>` : '');
+    h.classList.add('fill'); if (!anim) h.style.animation = 'none';
+  }
+  function elegir(i, arrastrada) {
+    if (respondido || !cur) return; eleccion = i; box.querySelectorAll('.op').forEach(b => b.classList.toggle('sel', +b.dataset.o === i));
+    const c = box.querySelector('[data-a=ok]'); if (c) c.disabled = false; llenar(); api.sound(arrastrada ? 'click' : 'tap');
   }
   function confirmar() {
     if (eleccion < 0 || respondido) return; respondido = true; const ms = Date.now() - t0;
@@ -138,7 +154,7 @@ export function mount(root, api) {
     const t = cur.tipo; prog.nivel = prog.nivel || {}; let nv = prog.nivel[t] || 1;
     if (ok) { P.racha++; P.fallos = 0; if (P.racha >= 2 && nv < 5) { nv++; P.racha = 0; api.toast('¡Sube la dificultad! Nivel ' + nv); } } else { P.fallos++; P.racha = 0; if (P.fallos >= 2 && nv > 1) { nv--; P.fallos = 0; } }
     prog.nivel[t] = nv; prog.practica = { hechas: (prog.practica?.hechas || 0) + 1, aciertos: (prog.practica?.aciertos || 0) + (ok ? 1 : 0) }; api.setProg('ingenio', prog);
-    const fb = `<div class="fb ${ok ? 'ok' : 'ko'}"><b>${ok ? '✔ ¡Correcto!' : `✘ No es esa. La buena es ${cur.tipo === 'logica' ? BK.ART[cur.opciones[cur.resp]] + ' ' + NOMBRE_FORMA[cur.opciones[cur.resp]] : 'la ' + LET[cur.resp]}.`}</b><ul>${BK.explicacion(cur).map(x => `<li>${x}</li>`).join('')}</ul></div><button class="btn conf" data-a="next">Siguiente</button>`;
+    const fb = `<div class="fb ${ok ? 'ok' : 'ko'}"><b>${ok ? '✔ ¡Correcto!' : `✘ No es esa. La buena es ${cur.tipo === 'logica' ? BK.ART[cur.opciones[cur.resp]] + ' ' + NOMBRE_FORMA[cur.opciones[cur.resp]] : 'la ' + LET[cur.resp]}.`}</b><ul>${BK.explicacion(cur).map(x => `<li>${x}</li>`).join('')}</ul></div>${P.hechas >= P.total ? '<button class="btn conf" data-a="fin">🏁 Ver mi resultado</button>' : '<button class="btn conf" data-a="next">Siguiente</button>'}`;
     pintar(fb);
     box.querySelectorAll('.op').forEach((b, i) => { b.disabled = true; if (i === cur.resp) b.classList.add('ok'); else if (i === eleccion) b.classList.add('ko'); });
     box.querySelector('.fb')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -188,7 +204,9 @@ export function mount(root, api) {
   /* ---------- eventos ---------- */
   box.addEventListener('click', e => {
     const p = e.target.closest('[data-p]'); if (p) return practicar(p.dataset.p);
-    const o = e.target.closest('[data-o]'); if (o && !respondido && !o.disabled) { eleccion = +o.dataset.o; box.querySelectorAll('.op').forEach(b => b.classList.toggle('sel', b === o)); const c = box.querySelector('[data-a=ok]'); if (c) c.disabled = false; api.sound('tap'); return; }
+    if (Date.now() - noClick < 350) return;
+    const nb = e.target.closest('.cnt [data-n]'); if (nb) { prog.n = +nb.dataset.n; api.setProg('ingenio', prog); box.querySelectorAll('.cnt [data-n]').forEach(b => b.classList.toggle('on', b === nb)); api.sound('tap'); return; }
+    const o = e.target.closest('[data-o]'); if (o && !respondido && !o.disabled) return elegir(+o.dataset.o, false);
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     if (a === 'ok') return confirmar();
     if (a === 'next') return siguienteP();
@@ -200,6 +218,16 @@ export function mount(root, api) {
     if (a === 'evb') { modo = 'e'; t0 = Date.now(); eleccion = -1; respondido = false; return pintar(); }
     if (a === 'snd') { api.setSound(!api.soundOn()); e.target.closest('[data-a]').textContent = api.soundOn() ? '🔊' : '🔇'; }
   });
+  /* arrastrar una pieza hasta el hueco: encaja con un clic */
+  let D = null, noClick = 0;
+  const holeAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('.ig [data-drop]') : null; };
+  box.addEventListener('pointerdown', e => { const o = e.target.closest('.op[data-o]'); if (!o || o.disabled || respondido || !cur || (modo !== 'p' && modo !== 'e')) return; D = { o, i: +o.dataset.o, x: e.clientX, y: e.clientY, id: e.pointerId, on: false }; });
+  const mv = e => { if (!D || e.pointerId !== D.id) return;
+    if (!D.on) { if (Math.hypot(e.clientX - D.x, e.clientY - D.y) < 8) return; D.on = true; D.o.classList.add('lift'); D.g = document.createElement('div'); D.g.className = 'igGhost'; D.g.innerHTML = D.o.querySelector('svg').outerHTML; document.body.appendChild(D.g); api.sound('pick'); }
+    e.preventDefault(); D.g.style.left = e.clientX + 'px'; D.g.style.top = e.clientY + 'px'; const h = holeAt(e.clientX, e.clientY); box.querySelectorAll('[data-drop]').forEach(x => x.classList.toggle('hov', x === h)); };
+  const up = e => { if (!D || e.pointerId !== D.id) return; const d = D; D = null; if (!d.on) return; noClick = Date.now(); d.g.remove(); d.o.classList.remove('lift'); box.querySelectorAll('[data-drop]').forEach(x => x.classList.remove('hov'));
+    if (e.type === 'pointerup' && holeAt(e.clientX, e.clientY)) elegir(d.i, true); else api.sound('bump'); };
+  addEventListener('pointermove', mv, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', up);
   (async () => { prog = (await api.getProg('ingenio')) || {}; menu(); })();
-  return { busy: () => !!(E && (modo === 'e' || modo === 'b') && E.resp.length > 0), unmount() {} };
+  return { busy: () => !!(E && (modo === 'e' || modo === 'b') && E.resp.length > 0), unmount() { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); D?.g?.remove(); } };
 }

@@ -1,5 +1,5 @@
 // El psicólogo de IQMe: lee tus números y te los cuenta con cariño y guasa
-const pick = a => a[Math.random() * a.length | 0];
+const pick = a => pickFresh(a); // no repite frases (ver más abajo)
 const mmss = s => { s = Math.round(s); const m = Math.floor(s / 60); return m ? `${m} min ${s % 60} s` : `${s} s`; };
 
 export const DOC_SVG = `<svg class="doc" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="40" fill="var(--bg2)"/><path d="M18 78c2-14 11-21 24-21s22 7 24 21" fill="var(--acc4)"/><path d="M36 57l6 9 6-9" fill="#fff"/><ellipse cx="42" cy="38" rx="17" ry="19" fill="#f2c9a5"/><path d="M25 33c0-12 8-18 17-18s17 6 17 18c-3-6-8-8-17-8s-14 2-17 8z" fill="#8a8f99"/><circle cx="35" cy="37" r="5.5" fill="#fff" stroke="#3a2340" stroke-width="2"/><circle cx="49" cy="37" r="5.5" fill="#fff" stroke="#3a2340" stroke-width="2"/><path d="M40.5 37h3" stroke="#3a2340" stroke-width="2"/><circle cx="35.5" cy="37.5" r="1.8" fill="#3a2340"/><circle cx="49.5" cy="37.5" r="1.8" fill="#3a2340"/><path d="M34 47c3-3 13-3 16 0-3 1-5 .5-8 .5s-5 .5-8-.5z" fill="#8a8f99"/><path d="M37 50c3 2.5 7 2.5 10 0" stroke="#3a2340" stroke-width="1.8" fill="none" stroke-linecap="round"/><rect x="56" y="58" width="15" height="19" rx="2" fill="#fff" stroke="#3a2340" stroke-width="1.5" transform="rotate(10 63 67)"/><path d="M59 63h8M59 67h8M59 71h5" stroke="var(--acc)" stroke-width="1.5" transform="rotate(10 63 67)"/></svg>`;
@@ -272,4 +272,137 @@ function crucigrama(r, name) {
   return { title: 'Crucigrama · ' + r.level, verdict, text, smile, chips };
 }
 
-export function makeReport(r, name) { return ({ park, c4, stroop, reflex, oca, parejas, sudoku, pelotas, solitario, parchis, tetris, candy, ingenio, crucigrama })[r.game](r, name); }
+/* ================= VARIEDAD: el psicólogo no se repite =================
+   1) pick() recuerda las frases que ya ha dicho y elige primero las que no ha usado.
+   2) Cada informe añade comentarios sobre LO QUE HAS HECHO: comparación con tu última partida de ese juego,
+      rachas, cuántas partidas llevas hoy, la hora a la que juegas y lo que has tardado. Todo con guasa. */
+const _lsg = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const _lss = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const _h = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h.toString(36); };
+function pickFresh(a) {
+  if (!Array.isArray(a)) return a; if (a.length < 2) return a[0];
+  const used = _lsg('iqme.psy.used', []), pos = new Map(used.map((h, i) => [h, i]));
+  const fresh = a.filter(s => !pos.has(_h(String(s))));
+  const s = fresh.length ? fresh[Math.random() * fresh.length | 0] : a.slice().sort((x, y) => pos.get(_h(String(x))) - pos.get(_h(String(y))))[0];
+  const h = _h(String(s)); _lss('iqme.psy.used', [...used.filter(x => x !== h), h].slice(-400)); return s;
+}
+const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? '');
+
+// qué número mira el psicólogo en cada juego para compararte contigo misma
+const MET = {
+  park: [{ f: r => r.moves - r.optimal, low: 1, n: 'movimientos de más', same: (a, b) => a.level === b.level }, { f: r => r.secs, low: 1, t: 1, same: (a, b) => a.level === b.level }],
+  c4: [{ f: r => r.centerPct, low: 0, pc: 1, lbl: 'Fichas en el centro' }, { f: r => r.secs, low: 1, t: 1 }],
+  stroop: [{ f: r => r.mean, low: 1, n: 'milisegundos por palabra' }, { f: r => r.acc, low: 0, pc: 1, lbl: 'Aciertos' }],
+  reflex: [{ f: r => r.avg, low: 1, n: 'milisegundos de media' }],
+  oca: [{ f: r => r.secs, low: 1, t: 1 }],
+  parejas: [{ f: r => r.tries, low: 1, n: 'intentos', same: (a, b) => a.pairs === b.pairs }, { f: r => r.secs, low: 1, t: 1, same: (a, b) => a.pairs === b.pairs }],
+  sudoku: [{ f: r => r.secs, low: 1, t: 1, same: (a, b) => a.lv === b.lv }, { f: r => r.errs, low: 1, n: 'fallos', same: (a, b) => a.lv === b.lv }],
+  pelotas: [{ f: r => r.moves, low: 1, n: 'movimientos', same: (a, b) => a.level === b.level }, { f: r => r.secs, low: 1, t: 1, same: (a, b) => a.level === b.level }],
+  solitario: [{ f: r => r.moves, low: 1, n: 'movimientos', same: (a, b) => a.won && b.won }, { f: r => r.secs, low: 1, t: 1, same: (a, b) => a.won && b.won }],
+  parchis: [{ f: r => r.eaten, low: 0, n: 'fichas comidas' }],
+  tetris: [{ f: r => r.lines, low: 0, n: 'líneas' }, { f: r => r.score, low: 0, n: 'puntos' }],
+  candy: [{ f: r => r.pts, low: 0, n: 'puntos', same: (a, b) => a.level === b.level }],
+  crucigrama: [{ f: r => r.secs, low: 1, t: 1, same: (a, b) => a.level === b.level }, { f: r => r.errs, low: 1, n: 'fallos', same: (a, b) => a.level === b.level }],
+};
+const tt = s => { s = Math.round(s); const m = Math.floor(s / 60); return m ? `${m} min ${s % 60} s` : `${s} s`; };
+const CMP = {
+  better: ['La última vez fueron {a} y hoy {b}. Esto ya no es suerte: es tu cerebro haciendo horas extra.', 'De {a} a {b}. Si sigues mejorando a este ritmo, tendré que subirte la tarifa de la consulta.', 'Hoy {b}, la otra vez {a}. Tu yo de la partida anterior está ahora mismo un poco celosa.', 'Has pasado de {a} a {b}. Esto en psicología se llama aprendizaje; en la calle, «estar on fire».', 'Comparado con tu última partida ({a}), hoy {b}. Mejorar sin que nadie te lo pida: muy tuyo.', 'Antes {a}, ahora {b}. Apuntado en tu ficha con letras doradas (bueno, con boli, pero con mucha ilusión).', 'De {a} a {b}: progreso medible. Me encantan los datos que me dan alegrías.', 'La versión de ti de la última partida hizo {a}. La de hoy, {b}. Esta me cae mejor.'],
+  worse: ['La última vez fueron {a} y hoy {b}. Nada grave: hasta Nadal tiene días de «hoy no».', 'Hoy {b}, la otra vez {a}. Diagnóstico: o había distracciones, o el juego se ha puesto chulo. Yo apuesto por lo segundo.', 'De {a} a {b}. Un pasito atrás para coger carrerilla, como en los saltos de longitud.', 'Antes {a}, ahora {b}. Tu cerebro hoy ha venido en zapatillas de estar por casa.', 'Comparado con tu última partida ({a}), hoy {b}. Lo dejamos en «día de entrenamiento suave».', 'Hoy {b} frente a {a} de la otra vez. Los altibajos son normales; lo raro sería ser un robot.', 'De {a} a {b}. No te preocupes: yo tampoco rindo igual antes del café.'],
+  same: ['Exactamente lo mismo que la última vez: {b}. Constancia de reloj suizo.', 'Hoy {b}, igual que la otra vez. O eres muy regular o me estás tomando el pelo.', 'Has repetido marca: {b}. Tu cerebro tiene el piloto automático muy bien calibrado.'],
+};
+const STREAK = {
+  win: ['Y van {n} victorias seguidas. A este paso tus rivales van a pedir cita conmigo.', '{n} partidas ganadas seguidas: empiezo a sospechar que tienes un truco.', 'Racha de {n} victorias. Cuidado, que la humildad también se entrena.'],
+  lose: ['Llevas {n} derrotas seguidas: el juego te está cogiendo cariño, no quiere que te vayas.', '{n} derrotas seguidas. Estadísticamente, la próxima está más cerca de ser tuya. Eso dicen los números (y yo).', 'Van {n} seguidas perdidas. Las grandes remontadas siempre empiezan así.'],
+};
+const MILE = {
+  1: ['Es tu primera partida a este juego. Bienvenida a mi consulta: aquí todo se apunta, hasta lo bueno.', 'Primera vez que juegas a esto. Me encantan los estrenos: todo es aprendizaje.'],
+  5: ['Ya llevas 5 partidas a este juego: oficialmente ha dejado de ser un capricho.'],
+  10: ['¡Partida número 10 a este juego! Esto ya es una afición declarada.'],
+  25: ['25 partidas a este juego. Yo a esto le llamo compromiso; tu sofá le llama abandono.'],
+  50: ['¡50 partidas a este juego! Si diera diplomas, te daría uno enmarcado.'],
+  100: ['¡Partida número 100! Que alguien traiga una tarta, por favor. 🎂'],
+};
+const TODAY = ['Es tu {n}ª partida de hoy. Que conste que no te juzgo… solo lo anoto. 📝', '{n} partidas hoy. Tu cerebro está en modo maratón y yo con el bolígrafo echando humo.', 'Llevas {n} partidas hoy: entrenamiento serio. ¿Has bebido agua?', '{n}ª partida del día. A estas alturas el juego ya te saluda por tu nombre.'];
+const HOUR = [
+  [0, 6, ['¿Jugando de madrugada? Los búhos también tienen derecho a entrenar la mente, pero mañana no me pongas excusas de sueño. 🦉', 'A estas horas solo estamos despiertos tú, yo y los panaderos.', 'Partida de madrugada: o insomnio o pasión. Yo apunto «pasión».']],
+  [6, 10, ['Partida mañanera: el cerebro recién estrenado, como el café.', 'Jugar antes de las diez: hay quien hace yoga y hay quien hace esto. Los dos valen.', 'Buenos días también a tus neuronas, que hoy han madrugado.']],
+  [10, 13, ['Media mañana, la hora punta del cerebro. Se nota.', 'Jugando a media mañana… ¿esto cuenta como pausa del café? Yo no se lo digo a nadie.', 'Las once y pico es cuando la atención está más despierta. Has elegido bien la hora.']],
+  [13, 16, ['Partida de sobremesa: luchando contra la siesta con todas tus fuerzas.', 'Jugar justo después de comer tiene mérito: la sangre está en el estómago y no en la cabeza.', 'Hora de la siesta y tú aquí, entrenando. Admirable (y un poco sospechoso).']],
+  [16, 20, ['Partida de media tarde, la de merienda y neuronas. Buena combinación.', 'Por la tarde el cerebro ya ha calentado motores. Se ha notado.', 'Tarde de juegos: más sano que la tele y con mejores informes.']],
+  [20, 24, ['Partida nocturna: el último esfuerzo del día. Luego, a dormir, que el cerebro ordena la memoria mientras duermes.', 'Jugando de noche: esto ya es vicio sano. 🌙', 'A estas horas la mayoría ya está en el sofá. Tú, entrenando. Te lo apunto.']],
+];
+const DUR = [
+  [25, ['Has tardado {t}: menos que un anuncio de la tele.', '{t}. Ni me ha dado tiempo a afilar el lápiz.', '{t}: más rápida que un microondas calentando la leche.']],
+  [60, ['{t}: lo que dura una canción del verano. Bailable y todo.', 'En {t} has hecho esto. Hay gente que en ese tiempo aún está buscando las gafas.', '{t}: el tiempo justo de que se enfríe un café, pero no tanto.']],
+  [180, ['{t}: lo que tarda un huevo pasado por agua. Y te ha quedado en su punto.', 'En {t}: ni corto ni largo, como debe ser.', '{t}: el tiempo de una buena charla en el ascensor (si el edificio es alto).']],
+  [600, ['{t} de concentración: tu atención ha aguantado como una campeona.', 'Le has dedicado {t}. Eso es paciencia de las de antes.', '{t}: lo que dura un episodio de una serie corta. Pero esto entrena más.']],
+  [1800, ['{t} jugando: dedicación de opositora.', 'Has estado {t} aquí. Las neuronas han hecho una sesión completa de gimnasio.', '{t}: más que una clase de pilates. Y sin agujetas.']],
+  [1e9, ['Más de media hora ({t}). O estabas muy concentrada… o te fuiste a hacer la cena y volviste. 😏', '{t}: esto ya no es una partida, es una tesis doctoral.']],
+];
+// cierres extra por juego (se mezclan con los de siempre)
+const GS = {
+  park: ['Lo bueno: si algún día aparcas en el centro a la primera, ya sabes a quién dar las gracias. 🚗', 'Lo bueno: el coche rojo te manda saludos desde la libertad. 🟥', 'Lo bueno: cada atasco resuelto es un gramo menos de estrés en la vida real. Bueno, casi. 😄', 'Lo bueno: tu planificación espacial está en forma. Los guardias urbanos te quieren fichar. 👮', 'Lo bueno: hoy has desatascado más que el fontanero del barrio. 🔧'],
+  c4: ['Lo bueno: cuatro en raya entrena justo lo que usamos para no meter la pata en la vida: mirar lo que hace el otro. 👀', 'Lo bueno: las fichas ya te tienen respeto. Se nota cómo caen. 🔴🟡', 'Lo bueno: anticipar jugadas es gimnasia pura para el lóbulo frontal. Hoy has sudado. 💪', 'Lo bueno: la próxima partida empieza con el marcador a cero y tu experiencia a tope. 🎯'],
+  stroop: ['Lo bueno: este juego engaña al cerebro a propósito. Que lo sigas intentando ya es de nota. 🎨', 'Lo bueno: la atención selectiva se entrena así, con colores tramposos. 🌈', 'Lo bueno: si un día un semáforo te pone «ROJO» en verde, tú ni te inmutas. 🚦'],
+  reflex: ['Lo bueno: los reflejos se afinan con práctica, como los buenos guitarristas. ⚡', 'Lo bueno: si se te cae el móvil, hoy lo coges al vuelo. 📱', 'Lo bueno: tus neuronas han corrido los cien metros lisos. 🏃‍♀️'],
+  oca: ['Lo bueno: de oca a oca y tiro porque me toca… y tú tirando con alegría. 🪿', 'Lo bueno: la Oca enseña a tomarse la suerte con humor. Y de eso vas sobrada. 🎲', 'Lo bueno: hasta la calavera se ha reído contigo hoy. 💀😄'],
+  parejas: ['Lo bueno: tu memoria visual guarda las cartas como un álbum de fotos. 🃏', 'Lo bueno: los perritos de las cartas ya te reconocen. 🐶', 'Lo bueno: recordar dónde estaba cada carta es justo lo que te ayuda a encontrar las llaves. 🔑'],
+  sudoku: ['Lo bueno: el sudoku pone orden en la cabeza. Hoy la tienes como un armario recién ordenado. 🧺', 'Lo bueno: nueve números y ni uno se te ha escapado del todo. 🔢', 'Lo bueno: la lógica pura es el mejor masaje para las neuronas. 🧠'],
+  pelotas: ['Lo bueno: ordenar colores entrena la planificación… y relaja más que ordenar el cajón de los calcetines. 🧦', 'Lo bueno: cada tubo ordenado es una pequeña victoria sobre el caos. 🧪', 'Lo bueno: tienes el don de poner orden. Tu casa lo agradece. 🏠'],
+  solitario: ['Lo bueno: el solitario es la paciencia hecha cartas. Y tú tienes de sobra. ♠️', 'Lo bueno: los reyes ya te hacen reverencias. 👑', 'Lo bueno: jugar sola y pasarlo bien es una habilidad de vida muy infravalorada. 🃏'],
+  parchis: ['Lo bueno: el parchís entrena la paciencia, la estrategia… y el arte de comer sin remordimientos. 🎲', 'Lo bueno: tus fichas conocen el camino a casa mejor que un GPS. 🏠', 'Lo bueno: aquí se come, se cuenta veinte y se ríe. Medicina pura. 😄'],
+  tetris: ['Lo bueno: el Tetris entrena la visión espacial. La próxima maleta la haces en un minuto. 🧳', 'Lo bueno: las piezas caen y tú no pierdes la calma. Eso es de nota. 🧱', 'Lo bueno: hacer líneas es lo más parecido a vaciar la bandeja de entrada. Satisfacción pura. ✅'],
+  candy: ['Lo bueno: tanto caramelo y cero calorías. Esto sí que es un buen plan. 🍬', 'Lo bueno: ver combinaciones rápido es atención visual de primera. 👀', 'Lo bueno: tu dentista estaría orgulloso: dulces solo en pantalla. 🦷'],
+  crucigrama: ['Lo bueno: cada palabra encontrada es un cajón de la memoria bien engrasado. 📚', 'Lo bueno: tu diccionario interior está más actualizado que el de la RAE. ✏️', 'Lo bueno: los crucigramas son el café de las neuronas. ☕'],
+  ingenio: ['Lo bueno: buscar la pieza que falta es justo lo que hacemos cada día con los problemas. 🧩', 'Lo bueno: tu cabeza ha hecho flexiones de lógica. 💪'],
+};
+const RES = { c4: r => r.outcome, oca: r => r.outcome, parejas: r => r.outcome, parchis: r => r.outcome, solitario: r => (r.won ? 'win' : 'lose') };
+
+// guarda la partida para la próxima comparación y calcula el contexto
+function contexto(r, me) {
+  const K = 'iqme.psy.ctx.' + (me || 'x'), C = _lsg(K, {}), g = r.game, day = new Date().toDateString();
+  const G = C[g] || { n: 0 }, prev = G.last || null;
+  const o = RES[g]?.(r), streak = o && (o === 'win' || o === 'lose') ? (G.o === o ? (G.s || 1) + 1 : 1) : 0;
+  const todayN = C._day === day ? (C._n || 0) + 1 : 1;
+  const strip = Object.fromEntries(Object.entries(r).filter(([, v]) => typeof v !== 'object'));
+  C[g] = { n: G.n + 1, last: strip, o: o || G.o, s: streak || 0 }; C._day = day; C._n = todayN; _lss(K, C);
+  return { prev, n: G.n + 1, streak, o, todayN };
+}
+
+function spice(r, ctx) {
+  const opts = [];
+  // 1) comparación con tu última partida de este juego
+  const m = (MET[r.game] || []).filter(x => ctx.prev && (!x.same || x.same(r, ctx.prev)));
+  if (m.length) {
+    const x = m[Math.random() * m.length | 0], a = x.f(ctx.prev), b = x.f(r);
+    if (isFinite(a) && isFinite(b)) {
+      const fmt = v => x.t ? tt(v) : x.pc ? `${Math.round(v)}%` : `${Math.round(v)} ${x.n}`;
+      const k = Math.round(a) === Math.round(b) ? 'same' : ((b < a) === !!x.low ? 'better' : 'worse');
+      opts.push({ w: 5, s: (t => x.lbl ? x.lbl + ': ' + t[0].toLowerCase() + t.slice(1) : t)(fill(pickFresh(CMP[k]), { a: fmt(a), b: fmt(b) })) });
+    }
+  }
+  if (ctx.streak >= 2) opts.push({ w: 4, s: fill(pickFresh(STREAK[ctx.o]), { n: ctx.streak }) });
+  if (MILE[ctx.n]) opts.push({ w: 6, s: pickFresh(MILE[ctx.n]) });
+  if (ctx.todayN >= 3) opts.push({ w: 2, s: fill(pickFresh(TODAY), { n: ctx.todayN }) });
+  const h = new Date().getHours(), band = HOUR.find(([a, b]) => h >= a && h < b);
+  opts.push({ w: 1.5, s: pickFresh(band[2]) });
+  if (r.secs > 0) opts.push({ w: 1.5, s: fill(pickFresh(DUR.find(([lim]) => r.secs < lim)[1]), { t: tt(r.secs) }) });
+  // elige 1 o 2, con más probabilidad las que hablan de lo que has hecho
+  const out = [];
+  for (let i = 0; i < 2 && opts.length; i++) {
+    const tot = opts.reduce((s, o) => s + o.w, 0); let z = Math.random() * tot, j = 0;
+    while (j < opts.length - 1 && (z -= opts[j].w) > 0) j++;
+    out.push(opts.splice(j, 1)[0].s); if (Math.random() < .35) break;
+  }
+  return out;
+}
+
+export function makeReport(r, name, me) {
+  const ctx = contexto(r, me);
+  const rep = ({ park, c4, stroop, reflex, oca, parejas, sudoku, pelotas, solitario, parchis, tetris, candy, ingenio, crucigrama })[r.game](r, name);
+  if (r.game === 'ingenio' && r.modo === 'evaluacion') return rep;
+  const extra = spice(r, ctx).join(' ');
+  if (extra) { const i = rep.text.search(/Lo (que no (te va a )?gust[ao]|incómodo)/); rep.text = i > 0 ? rep.text.slice(0, i) + extra + ' ' + rep.text.slice(i) : rep.text + ' ' + extra; }
+  if (GS[r.game] && Math.random() < .5) rep.smile = pickFresh([rep.smile, ...GS[r.game]]);
+  return rep;
+}

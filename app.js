@@ -1,5 +1,7 @@
 // IQMe · núcleo: acceso, menú, temas, informes del psicólogo
 import { makeReport, DOC_SVG } from './psy.js';
+// la cara del psicólogo (señor de la rebeca marrón); si no está la imagen, el dibujo de siempre
+const docPic = () => window.IQIMG?.['icono-psicologo.webp'] ? `<div class="doc docp"><img src="${IQI('icono-psicologo.webp')}" alt="El psicólogo"></div>` : DOC_SVG;
 import { ICONS } from './icons.js';
 
 const $ = s => document.querySelector(s);
@@ -216,7 +218,7 @@ const state = { me: null, custom: ls.get('iqme.custom', null) || { ...DEF_CUSTOM
 setSkin(state.skin);
 
 /* ---------- JUEGOS ---------- */
-const VERSION = 'V14'; // versión de la app: se ve en el inicio
+const VERSION = 'V16'; // versión de la app: se ve en el inicio
 const GAMES = [
   { id: 'park', short: 'Saca el coche rojo', name: 'Atasco', sub: 'Saca tu coche rojo del parking', tag: 'Pensar', c: '#2ec4b6', mod: './park.js' },
   { id: 'c4', short: 'Máquina, móvil u online', name: '4 en raya', sub: 'Contra la máquina, en el móvil o online', tag: 'Divertirse', c: '#2a5bd7', mod: './c4.js' },
@@ -562,7 +564,7 @@ async function reportPNG(r, g) {
 async function reportPop(r) {
   const g = GAMES.find(x => x.id === r.game) || { id: r.game, name: r.game || 'Juego' };
   const txt = `🧠 *IQMe · ${r.title}*\n_${r.verdict}_\n\n${r.text}\n\n${r.smile || ''}\n\n${(r.chips || []).join(' · ')}\n\nhttps://elialtarriba.github.io/IQMe/`;
-  const close = modal(`${DOC_SVG}<h2 style="text-align:center">${esc(r.title)}</h2><div class="verdict">${esc(r.verdict)}</div><p class="note" style="margin:-6px 0 8px">${esc(g.name)} · ${esc(new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(r.at)))}</p><p>${esc(r.text)}</p><div class="smile">${esc(r.smile)}</div><div class="chips">${(r.chips || []).map(c => `<span>${esc(c)}</span>`).join('')}</div>
+  const close = modal(`${docPic()}<h2 style="text-align:center">${esc(r.title)}</h2><div class="verdict">${esc(r.verdict)}</div><p class="note" style="margin:-6px 0 8px">${esc(g.name)} · ${esc(new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(r.at)))}</p><p>${esc(r.text)}</p><div class="smile">${esc(r.smile)}</div><div class="chips">${(r.chips || []).map(c => `<span>${esc(c)}</span>`).join('')}</div>
     <div class="shr"><a class="share" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>Enviar por WhatsApp</a>
       <button class="btn" id="rpImg">🖼️ Guardar como imagen</button><button class="btn ghost" id="rpCopy">📋 Copiar el texto</button></div>
     <div class="acts"><button class="btn ghost" data-close>Cerrar</button></div>`);
@@ -835,7 +837,7 @@ function setReady(r) { state.report = r; const b = $('#grep'); b.disabled = !r; 
 function showReport(r) {
   $('#toast').classList.add('hide');
   sound('star');
-  modal(`${DOC_SVG}<h2 style="text-align:center">${esc(r.title)}</h2><div class="verdict">${esc(r.verdict)}</div><p>${esc(r.text)}</p><div class="smile">${esc(r.smile)}</div><div class="chips">${r.chips.map(c => `<span>${esc(c)}</span>`).join('')}</div><div class="acts"><button class="btn" data-close>Gracias, doctor</button></div><p class="note">Guardado en «Mi psicólogo».</p>`,
+  modal(`${docPic()}<h2 style="text-align:center">${esc(r.title)}</h2><div class="verdict">${esc(r.verdict)}</div><p>${esc(r.text)}</p><div class="smile">${esc(r.smile)}</div><div class="chips">${r.chips.map(c => `<span>${esc(c)}</span>`).join('')}</div><div class="acts"><button class="btn" data-close>Gracias, doctor</button></div><p class="note">Guardado en «Mi psicólogo».</p>`,
     () => { const b = $('#grep'); b.classList.remove('glow'); });
 }
 const ICOF = { park: 'icono-atasco.webp', c4: 'icono-4enraya.webp', oca: 'icono-oca.webp', parejas: 'icono-parejas.webp', stroop: 'icono-colores.webp', reflex: 'icono-reflejos.webp', sudoku: 'icono-sudoku.webp', pelotas: 'icono-pelotas.webp', solitario: 'icono-solitario.webp', parchis: 'icono-parchis.webp', tetris: 'icono-tetris.webp', candy: 'icono-candy.webp', ingenio: 'icono-ingenio.webp', crucigrama: 'icono-crucigrama.webp' };
@@ -844,7 +846,7 @@ const RF = { game: '', month: '', day: '' }; // filtros de «Mi psicólogo»
 async function showReports() {
   show('reports'); $('#rlist').innerHTML = '<div class="empty">Abriendo tu expediente…</div>';
   let a = []; try { a = await waitFor(store.reports(state.me.k), 'Abriendo tu expediente…'); } catch {}
-  if (!a.length) { $('#rlist').innerHTML = `<div class="empty">${DOC_SVG}<p>Aún no hay informes.<br>Juega una partida y pulsa la bombilla cuando se ilumine.</p></div>`; return; }
+  if (!a.length) { $('#rlist').innerHTML = `<div class="empty">${docPic()}<p>Aún no hay informes.<br>Juega una partida y pulsa la bombilla cuando se ilumine.</p></div>`; return; }
   const df = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const mf = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' });
   const pad = n => String(n).padStart(2, '0'), dkey = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
@@ -909,7 +911,7 @@ const api = {
   skin() { return SKINS[state.skin]; },
   store, getProg: g => store.getProg(state.me.k, g).catch(() => ({})), setProg: (g, v) => store.setProg(state.me.k, g, v).catch(() => {}),
   async finish(result) {
-    const r = makeReport(result, state.me.name); r.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); r.at = Date.now(); r.game = result.game;
+    const r = makeReport(result, state.me.name, state.me.k); r.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); r.at = Date.now(); r.game = result.game;
     setReady(r);
     try { await store.addReport(state.me.k, r); } catch { toast('No he podido guardar el informe'); }
   },

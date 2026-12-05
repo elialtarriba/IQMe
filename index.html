@@ -207,8 +207,8 @@ html[data-skin=arcade] #wait h2{font-size:15px;line-height:1.5}
 </section>
 
 <section id="home" class="scr hide">
-  <header class="hero"><div class="htop"><button class="outb" id="outB" aria-label="Cerrar sesión"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 8l-4 4 4 4M5 12h10"/></svg>Salir</button><h1 id="hello">Hola</h1><span class="ver" id="ver">V10</span><button class="netb" id="netB" aria-label="Conexión"></button></div>
-  <div class="hrow"><div class="lgo" id="lgo" role="button" aria-label="Logo de IQMe: toca para darle la vuelta"><div class="lgi"><img class="lf" src="icon.webp" alt="IQMe"><div class="lb"><span class="le">✉️</span><a href="mailto:elialtarriba@gmail.com?subject=IQMe" class="lm">elialtarriba<br>@gmail.com</a><small>toca para escribirme</small></div></div></div><button class="k3 hsq" data-go="reports"><span class="hi" id="hrepI"></span><b>Mi diván</b><small>Tus informes</small><em class="badge hide" id="hrepB"></em></button><button class="k3 hsq" data-go="config"><span class="hi" id="hcfgI"></span><b>Configuración</b><small>Temas, PIN, juegos…</small></button></div>
+  <header class="hero"><div class="htop"><button class="outb" id="outB" aria-label="Cerrar sesión"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9 8l-4 4 4 4M5 12h10"/></svg>Salir</button><h1 id="hello">Hola</h1><span class="ver" id="ver" role="button" tabindex="0" aria-label="Versión: toca para ver el ranking">V12</span><button class="netb" id="netB" aria-label="Conexión"></button></div>
+  <div class="hrow"><div class="lgo" id="lgo" role="button" aria-label="Logo de IQMe: toca para darle la vuelta"><div class="lgi"><img class="lf" src="icon.webp" alt="IQMe"><div class="lb"><span class="le">✉️</span><a href="mailto:elialtarriba@gmail.com?subject=IQMe" class="lm">elialtarriba<br>@gmail.com</a><small>toca para escribirme</small></div></div></div><button class="k3 hsq" data-go="reports"><span class="hi" id="hrepI"></span><b>Mi psicólogo</b><small>Tus informes</small><em class="badge hide" id="hrepB"></em></button><button class="k3 hsq" data-go="config"><span class="hi" id="hcfgI"></span><b>Configuración</b><small>Temas, PIN, juegos…</small><em class="badge hide" id="hcfgB"></em></button></div>
   <div class="saying" id="saying" role="button" tabindex="0" aria-label="Copiar el dicho"><span id="sayT"></span><small>toca para copiarlo 📋</small><button class="sayN" id="sayN" aria-label="Otro dicho" type="button">🔄</button></div></header>
   <div class="list" id="glist"></div>
 </section>
@@ -303,7 +303,7 @@ html[data-skin=arcade] .hbtn{border-radius:0;font-size:10px}
   <div class="page" id="alist"></div>
 </section>
 <section id="reports" class="scr hide">
-  <div class="gbar"><button class="ib" data-home aria-label="Volver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Mi diván · informes</h2></div>
+  <div class="gbar"><button class="ib" data-home aria-label="Volver"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Mi psicólogo personal</h2></div>
   <div class="page" id="rlist"></div>
 </section>
 <section id="config" class="scr hide">
@@ -314,6 +314,8 @@ html[data-skin=arcade] .hbtn{border-radius:0;font-size:10px}
       <button class="k3 cbtn" id="cPin"><span class="ci">🔑</span><b>Mi PIN y palabra secreta</b><small id="cPinS"></small></button>
       <button class="k3 cbtn" id="cGames"><span class="ci">🎮</span><b>Mis juegos</b><small id="cGamesS"></small></button>
       <button class="k3 cbtn" id="cTimer"><span class="ci">⏰</span><b>Temporizador</b><small id="cTimerS"></small></button>
+      <button class="k3 cbtn" id="cMsg"><span class="ci">💬</span><b>Mensajes</b><small id="cMsgS"></small></button>
+      <button class="k3 cbtn" id="cMan"><span class="ci">📖</span><b>Cómo funciona IQMe</b><small>El manual de la app</small></button>
       <button class="k3 cbtn gold hide" id="cIng" style="grid-column:1/-1;min-height:96px"><span class="ci">📊</span><b>Resultados del Reto de ingenio</b><small>Solo lo ves tú · todos los jugadores</small></button>
     </div>
     <div class="rcard">
@@ -428,7 +430,7 @@ html[data-skin]:not([data-skin=kraft]) .hrow .hsq b{color:var(--onacc)!important
 .hero .saying.copied{background:color-mix(in srgb,var(--acc2) 22%,var(--card))}
 .hero .saying .sayN{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;background:var(--bg2);border:2px solid var(--line);font-size:16px;display:grid;place-items:center;box-shadow:0 2px 0 var(--line)}
 
-/* 3. Mi diván: el día no se sale */
+/* 3. Mi psicólogo: el día no se sale */
 .rfrow label{min-width:0}
 .rfrow input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;width:100%;height:44px;line-height:28px;text-align:left}
 .rfrow input[type=date]::-webkit-date-and-time-value{text-align:left}
@@ -514,6 +516,29 @@ html[data-skin]:not([data-skin=kraft]) .hrow .hsq b{color:var(--onacc)!important
 .hero .htop .outb:active,.hero .htop .netb:active{transform:translateY(5px);box-shadow:0 1px 0 var(--line)}
 html:is([data-skin=choco],[data-skin=nube],[data-skin=rosa],[data-skin=jardin],[data-skin=mar],[data-skin=mandarina]) .k3:not(.wide){box-shadow:inset 0 3px 0 #fff,inset 0 -5px 0 #0000000f,0 var(--d) 0 var(--k3s),0 calc(var(--d) + 8px) 18px #00000026}
 .pio{width:200px}.pio.sm{width:120px}
+.hero .htop .ver{cursor:pointer}
+.rk h2{text-align:center}.av{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 19px var(--fh);box-shadow:inset 0 -3px 0 #0003,0 2px 0 #0002}.av.big{width:84px;height:84px;font-size:40px;margin:0 auto 4px}
+.podio{display:grid;grid-template-columns:1fr 1.15fr 1fr;align-items:end;gap:8px;margin:12px 0 4px}
+.pd{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;padding:0;cursor:pointer;color:var(--ink)}.pd b{font:700 15px var(--fh);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pd small{font-weight:800;color:var(--soft);font-size:12px}
+.pd .av{width:52px;height:52px;font-size:24px}.pd.p1 .av{width:66px;height:66px;font-size:30px;box-shadow:0 0 0 4px #f2b81c,inset 0 -3px 0 #0003}
+.pd .step{width:100%;border-radius:14px 14px 6px 6px;display:grid;place-items:center;font-size:30px;background:linear-gradient(var(--card),var(--bg2));border:2px solid var(--line);box-shadow:inset 0 2px 0 #fff8}
+.pd.p1 .step{height:86px;background:linear-gradient(#fff3c4,#f2cd6a);border-color:#e3bd5c}.pd.p2 .step{height:64px;background:linear-gradient(#f4f6f8,#cfd6dd)}.pd.p3 .step{height:50px;background:linear-gradient(#f8e6d6,#dba67a)}
+.rkl{display:grid;gap:8px;margin:10px 0}.rkr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:8px 10px;box-shadow:0 4px 0 var(--line);color:var(--ink);cursor:pointer}
+.rkr:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}.rkr.me{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--card))}
+.rkr>i{font-style:normal;font:800 18px var(--fh);width:28px;text-align:center;flex:none}.rkr .tx{flex:1;min-width:0}.rkr .tx b{display:block;font:700 16px var(--fh)}.rkr .tx small{display:block;color:var(--soft);font-weight:700;font-size:12px}
+.rkr .bd{display:flex;gap:2px;margin-top:2px}.rkr .bd em{font-style:normal;font-size:15px}.rkr strong{font:800 20px var(--fh);color:var(--acc);text-align:right}.rkr strong small{display:block;font-size:11px;color:var(--soft)}
+.rkr .unr{font-style:normal;min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:#d6453d;color:#fff;font:800 13px/24px var(--fb);text-align:center}
+.rkh{background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:8px 12px;font-size:13.5px}.rkh summary{font-weight:800;cursor:pointer}.rkh p{margin:6px 0 0}
+.pf{text-align:center}.pfs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.pfs div{background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:6px 2px}.pfs b{display:block;font:800 22px var(--fh);color:var(--acc)}.pfs small{font-weight:800;color:var(--soft);font-size:11px}
+.pf h3{text-align:left;margin:10px 0 6px}.lg{display:grid;gap:6px;text-align:left}.lg span{display:flex;align-items:center;gap:10px;background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:6px 10px;font-weight:700;font-size:14px}.lg em{font-style:normal;font-size:24px}
+.chat{display:flex;flex-direction:column;height:min(78dvh,640px)}.ch-h{display:flex;align-items:center;gap:10px;padding-bottom:8px;border-bottom:2px solid var(--line)}.ch-h b{flex:1;font:700 19px var(--fh)}.ch-h .ib{font-size:22px;font-weight:800}
+.ch-m{flex:1;overflow:auto;padding:10px 2px;display:flex;flex-direction:column;gap:8px}
+.bb{max-width:78%;align-self:flex-start;background:var(--bg);border:2px solid var(--line);border-radius:18px 18px 18px 6px;padding:7px 12px}.bb p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.bb small{display:block;font-size:11px;color:var(--soft);font-weight:700;margin-top:2px}
+.bb.mine{align-self:flex-end;background:var(--acc);color:var(--onacc);border-color:transparent;border-radius:18px 18px 6px 18px}.bb.mine small{color:color-mix(in srgb,var(--onacc) 70%,transparent)}
+.ch-f{display:flex;gap:8px;padding-top:8px;border-top:2px solid var(--line)}.ch-f .in{flex:1;margin:0}.ch-f .btn{min-width:54px;font-size:20px}
+.man details{background:var(--card);border:2px solid var(--line);border-radius:16px;margin:8px 0;box-shadow:0 3px 0 var(--line);overflow:hidden}
+.man summary{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 12px;font:700 17px var(--fh);cursor:pointer}.man summary::-webkit-details-marker{display:none}.man summary span{font-size:24px}.man summary i{margin-left:auto;font-style:normal;transition:transform .2s}.man details[open] summary i{transform:rotate(180deg)}
+.man ul{margin:0;padding:0 14px 12px 34px;display:grid;gap:6px;font-size:14.5px;line-height:1.45}
 .ia h2{margin-bottom:8px}.ia-help{background:var(--bg);border:2px solid var(--line);border-radius:16px;padding:10px 12px;font-size:14px;line-height:1.45}.ia-help small{color:var(--soft);font-weight:700}
 .ia-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.ia-sum div{background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:8px 4px;text-align:center}.ia-sum b{display:block;font:800 26px var(--fh);color:var(--acc)}.ia-sum small{font-weight:800;color:var(--soft);font-size:11.5px;line-height:1.1;display:block}
 .ia-card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:12px;margin:10px 0;box-shadow:0 4px 0 var(--line)}.ia-grp{background:var(--bg)}

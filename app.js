@@ -216,7 +216,7 @@ const state = { me: null, custom: ls.get('iqme.custom', null) || { ...DEF_CUSTOM
 setSkin(state.skin);
 
 /* ---------- JUEGOS ---------- */
-const VERSION = 'V9'; // versión de la app: se ve en el inicio
+const VERSION = 'V12'; // versión de la app: se ve en el inicio
 const GAMES = [
   { id: 'park', short: 'Saca el coche rojo', name: 'Atasco', sub: 'Saca tu coche rojo del parking', tag: 'Pensar', c: '#2ec4b6', mod: './park.js' },
   { id: 'c4', short: 'Máquina, móvil u online', name: '4 en raya', sub: 'Contra la máquina, en el móvil o online', tag: 'Divertirse', c: '#2a5bd7', mod: './c4.js' },
@@ -267,6 +267,7 @@ async function goHome() {
   $('#glist').innerHTML = `<div class="sep">Juegos <small style="font-family:var(--fb);font-weight:700;font-size:12px">${re ? '· arrastra los puntitos ⠿ para ordenarlos' : '· escóndelos u ordénalos en Configuración'}</small>${re ? '<button class="btn sm reDone" id="reDone">✓ Listo</button>' : ''}</div><div id="gl" class="${re ? 'reorder' : ''}">` + games.filter(g => !hidden.includes(g.id)).map(g => `<button class="k3 row" data-g="${g.id}"><img src="${img[g.id]}" alt=""><span class="tx"><b>${g.name}</b><span>${g.short}</span><em>${g.tag}</em></span>${re ? grip : '<span class="go">›</span>'}</button>`).join('') + '</div>' +
     (state.me.admin ? `<div class="sep">Administradora</div><button class="k3 wide gold" data-go="admin"><span class="ic">👑</span><span><b>Administración</b><span>Jugadores, PIN y accesos</span></span></button>` : '');
   $('#hrepI').innerHTML = ICONS.rep; $('#hcfgI').innerHTML = ICONS.cfg; $('#hrepB').textContent = n || ''; $('#hrepB').classList.toggle('hide', !n);
+  setTimeout(updMsgBadge, 1500);
   if ($('#reDone')) $('#reDone').onclick = () => { ls.set('iqme.reorder', false); sound('star'); toast('✓ Orden guardado'); goHome(); };
   sortable($('#gl'));
   if (!goHome.pre) { goHome.pre = 1; setTimeout(() => Object.keys(IMGPACK).reduce((p, id) => p.then(() => loadImgs(id)), Promise.resolve()), 2500); } // después, en segundo plano, el resto de imágenes
@@ -608,6 +609,135 @@ async function ingenioAdmin() {
     ${nadie.length ? `<p class="ia-n" style="margin-top:10px">Sin jugar todavía: ${nadie.map(d => esc(d.u.name || d.u.k)).join(', ')}</p>` : ''}
     <div class="acts"><button class="btn" data-close>Cerrar</button></div></div>`;
 }
+/* ---------- RANKING, LOGROS Y MENSAJES ---------- */
+const ini = n => esc(((n || '?').trim()[0] || '?').toUpperCase());
+const AVC = ['#064456', '#e8833a', '#2a7f8d', '#7c5cff', '#d6453d', '#1f8a5b', '#c2458a', '#b07a2a'];
+const avCol = k => AVC[[...String(k)].reduce((s, c) => s + c.charCodeAt(0), 0) % AVC.length];
+const dayKey = t => { const d = new Date(t); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+function logrosDe(reps) { // todo sale de las partidas terminadas (los informes del psicólogo)
+  const n = reps.length, juegos = new Set(reps.map(r => r.game)), dias = [...new Set(reps.map(r => dayKey(r.at)))].sort();
+  let racha = 0, best = 0, prev = null; for (const d of dias) { const dt = new Date(Math.floor(d / 10000), Math.floor(d / 100) % 100 - 1, d % 100); racha = prev && (dt - prev) / 864e5 < 1.5 ? racha + 1 : 1; best = Math.max(best, racha); prev = dt; }
+  const horas = reps.map(r => new Date(r.at).getHours()), last = n ? Math.max(...reps.map(r => r.at)) : 0;
+  const L = [];
+  if (n >= 1) L.push(['🐣', 'Primera partida']); if (n >= 10) L.push(['🎮', '10 partidas']); if (n >= 50) L.push(['🏅', '50 partidas']); if (n >= 100) L.push(['🏆', '100 partidas']);
+  if (juegos.size >= 5) L.push(['🌈', 'Explorador/a: 5 juegos distintos']); if (juegos.size >= GAMES.length) L.push(['🧭', '¡Ha probado todos los juegos!']);
+  if (best >= 3) L.push(['🔥', `Racha de ${best} días seguidos`]); if (best >= 7) L.push(['☄️', 'Una semana sin fallar']);
+  if (juegos.has('ingenio')) L.push(['🧠', 'Ha hecho el Reto de ingenio']); if (horas.some(h => h >= 23 || h < 5)) L.push(['🦉', 'Búho: juega de madrugada']); if (horas.some(h => h >= 5 && h < 8)) L.push(['🐓', 'Madrugador/a']);
+  const pts = n * 10 + juegos.size * 25 + dias.length * 5 + best * 10;
+  return { n, juegos: juegos.size, dias: dias.length, racha: best, last, pts, L };
+}
+async function repsOf(k) {
+  if (store.cloud) { try { const q = await store.db.collection('players/' + k + '/reports').orderBy('at', 'desc').limit(300).get(); return q.docs.map(d => d.data()); } catch { return []; } }
+  return ls.get('iqme.r.' + k, []);
+}
+let rankCache = null;
+async function rankData(force) {
+  if (rankCache && !force && Date.now() - rankCache.t < 120000) return rankCache.L;
+  const us = (await store.allP()).filter(u => u.k !== '_invitacion' && !u.blocked);
+  const L = await Promise.all(us.map(async u => ({ u, ...logrosDe(await within(repsOf(u.k), 6000, [])) })));
+  L.sort((a, b) => b.pts - a.pts || b.n - a.n); rankCache = { t: Date.now(), L }; return L;
+}
+async function showRanking() {
+  sound('star'); modal('<div class="empty">Contando puntos y medallas… 🏅</div>');
+  let L; try { L = await waitFor(rankData(true), 'Preparando el ranking…'); } catch { $('#sheet').innerHTML = '<p>No he podido leer los jugadores. Comprueba internet.</p><div class="acts"><button class="btn" data-close>Cerrar</button></div>'; return; }
+  const df = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' }), top = L.slice(0, 3), med = ['🥇', '🥈', '🥉'], ord = [1, 0, 2];
+  const me = state.me.k;
+  $('#sheet').innerHTML = `<div class="rk"><h2>🏆 Ranking de IQMe</h2><p class="note" style="margin:-4px 0 6px">Toca a alguien para ver sus logros y mandarle un mensaje 💬</p>
+    ${top.length ? `<div class="podio">${ord.filter(i => top[i]).map(i => { const p = top[i]; return `<button class="pd p${i + 1}" data-rk="${esc(p.u.k)}"><span class="av" style="background:${avCol(p.u.k)}">${ini(p.u.name)}</span><b>${esc(p.u.name)}</b><small>${p.pts} pts</small><div class="step">${med[i]}</div></button>`; }).join('')}</div>` : ''}
+    <div class="rkl">${L.map((p, i) => `<button class="rkr ${p.u.k === me ? 'me' : ''}" data-rk="${esc(p.u.k)}"><i>${med[i] || i + 1}</i><span class="av" style="background:${avCol(p.u.k)}">${ini(p.u.name)}</span><span class="tx"><b>${esc(p.u.name)}${p.u.k === me ? ' (tú)' : ''}</b><small>${p.n} partida${p.n === 1 ? '' : 's'} · ${p.juegos} juego${p.juegos === 1 ? '' : 's'}${p.last ? ' · ' + df.format(new Date(p.last)) : ''}</small><span class="bd">${p.L.slice(-6).map(([e, t]) => `<em title="${esc(t)}">${e}</em>`).join('')}</span></span><strong>${p.pts}<small>pts</small></strong></button>`).join('')}</div>
+    <details class="rkh"><summary>¿Cómo se ganan los puntos?</summary><p>10 por cada partida terminada · 25 por cada juego distinto que pruebas · 5 por cada día que juegas · 10 por cada día de tu mejor racha seguida. Las medallas salen solas al conseguir cosas (10 partidas, 5 juegos distintos, 3 días seguidos, jugar de madrugada…).</p></details>
+    <div class="acts"><button class="btn" data-close>Cerrar</button></div></div>`;
+  document.querySelectorAll('#sheet [data-rk]').forEach(b => b.onclick = () => { const p = L.find(x => x.u.k === b.dataset.rk); if (p) perfil(p); });
+}
+function perfil(p) {
+  sound('tap'); const me = p.u.k === state.me.k;
+  modal(`<div class="rk pf"><span class="av big" style="background:${avCol(p.u.k)}">${ini(p.u.name)}</span><h2>${esc(p.u.name)}</h2>
+    <div class="pfs"><div><b>${p.pts}</b><small>puntos</small></div><div><b>${p.n}</b><small>partidas</small></div><div><b>${p.juegos}</b><small>juegos</small></div><div><b>${p.racha}</b><small>mejor racha</small></div></div>
+    <h3>🏅 Logros</h3>${p.L.length ? `<div class="lg">${p.L.map(([e, t]) => `<span><em>${e}</em>${esc(t)}</span>`).join('')}</div>` : '<p class="note">Todavía sin medallas. ¡A jugar!</p>'}
+    <div class="acts">${me ? '' : `<button class="btn" id="pfChat">💬 Enviarle un mensaje</button>`}<button class="btn ghost" id="pfBack">← Ranking</button></div></div>`);
+  if ($('#pfChat')) $('#pfChat').onclick = () => openChat(p.u.k, p.u.name);
+  $('#pfBack').onclick = showRanking;
+}
+/* mensajes: una conversación por pareja de jugadores, en tiempo real */
+const pairOf = (a, b) => [a, b].sort().join('__');
+const chatRef = pair => store.db.doc('games/CHAT-' + pair);
+async function chatGet(pair) { if (store.cloud) { const s = await chatRef(pair).get(); return s.exists ? s.data() : null; } return ls.get('iqme.chat.' + pair, null); }
+async function chatPut(pair, d) { if (store.cloud) return chatRef(pair).set(d); ls.set('iqme.chat.' + pair, d); }
+let chatUnsub = null;
+async function openChat(k, name) {
+  if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+  const me = state.me.k, pair = pairOf(me, k); let D = null;
+  const close = modal(`<div class="chat"><div class="ch-h"><button class="ib" id="chBack" aria-label="Volver">←</button><span class="av" style="background:${avCol(k)}">${ini(name)}</span><b>${esc(name)}</b><button class="ib" id="chMenu" aria-label="Opciones">⋯</button></div>
+    <div class="ch-m" id="chM"><div class="empty">Abriendo la conversación…</div></div>
+    <form class="ch-f" id="chF"><input class="in" id="chT" maxlength="500" placeholder="Escribe un mensaje…" autocomplete="off"><button class="btn" id="chS" aria-label="Enviar">➤</button></form></div>`, () => { if (chatUnsub) { chatUnsub(); chatUnsub = null; } updMsgBadge(); });
+  if (!store.cloud) $('#chM').insertAdjacentHTML('beforebegin', '<p class="note" style="margin:4px 0">📶 Sin internet los mensajes se quedan en este aparato. Con conexión llegan a la otra persona.</p>');
+  const df = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const visible = () => { const cl = D?.clear?.[me] || 0; return (D?.msgs || []).filter(m => m.at > cl); };
+  const paint = () => { const M = $('#chM'); if (!M) return; const L = visible();
+    M.innerHTML = L.length ? L.map(m => `<div class="bb ${m.from === me ? 'mine' : ''}"><p>${esc(m.text)}</p><small>${df.format(new Date(m.at))}</small></div>`).join('') : `<div class="empty"><p>Todavía no os habéis escrito.<br>¡Dile algo a ${esc(name)}! 👋</p></div>`;
+    M.scrollTop = M.scrollHeight; };
+  const markRead = async () => { if (!D) return; const last = D.msgs?.at(-1)?.at || 0; if ((D.read?.[me] || 0) >= last) return; D.read = { ...(D.read || {}), [me]: last }; ls.set('iqme.chatread.' + pair, last); try { await chatPut(pair, D); } catch {} };
+  try { D = await chatGet(pair); } catch {} D = D || { pair, a: me, b: k, names: { [me]: state.me.name, [k]: name }, msgs: [] }; paint(); markRead();
+  if (store.cloud && chatRef(pair).onSnapshot) chatUnsub = chatRef(pair).onSnapshot(s => { if (!s.exists) return; const n = s.data(), nuevo = (n.msgs?.length || 0) > (D?.msgs?.length || 0) && n.msgs.at(-1)?.from !== me; D = n; paint(); if (nuevo) { sound('tweet'); markRead(); } }, () => {});
+  $('#chF').onsubmit = async e => { e.preventDefault(); const t = $('#chT').value.trim(); if (!t) return; $('#chT').value = '';
+    let cur = null; try { cur = await chatGet(pair); } catch {} D = cur || D; const m = { from: me, name: state.me.name, text: t.slice(0, 500), at: Date.now() };
+    D.msgs = [...(D.msgs || []), m].slice(-300); D.names = { ...(D.names || {}), [me]: state.me.name, [k]: name }; D.read = { ...(D.read || {}), [me]: m.at }; D.a = D.a || me; D.b = D.b || k;
+    paint(); sound('pop'); try { await chatPut(pair, D); } catch { toast('📶 No se ha podido enviar. Comprueba internet.'); } $('#chT').focus(); };
+  $('#chBack').onclick = () => { if (chatUnsub) { chatUnsub(); chatUnsub = null; } mensajes(); };
+  $('#chMenu').onclick = () => {
+    const L = visible(), txt = `💬 Chat de IQMe · ${state.me.name} y ${name}\n\n` + L.map(m => `[${df.format(new Date(m.at))}] ${m.from === me ? state.me.name : name}: ${m.text}`).join('\n');
+    const back = () => openChat(k, name); if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+    modal(`<h2>⋯ Conversación con ${esc(name)}</h2><p class="note" style="text-align:left">${L.length} mensaje${L.length === 1 ? '' : 's'}.</p>
+      <div class="shr"><button class="btn ghost" id="cxCopy">📋 Copiar todo el chat</button><a class="share" href="https://wa.me/?text=${encodeURIComponent(txt.slice(-3500))}" target="_blank" rel="noopener">Enviar el chat por WhatsApp</a><button class="btn ghost rdel" id="cxDel">🗑️ Borrar el historial</button></div>
+      <p class="note">«Borrar el historial» lo borra solo para ti: ${esc(name)} seguirá viendo su copia.</p><div class="acts"><button class="btn" id="cxBack">← Volver al chat</button></div>`);
+    $('#cxCopy').onclick = async () => { await copyTxt(txt); toast('📋 Chat copiado: pégalo donde quieras'); };
+    $('#cxBack').onclick = back;
+    $('#cxDel').onclick = () => { modal(`<div style="text-align:center"><div style="font-size:44px">🗑️</div><h2>¿Borrar el historial?</h2><p class="note">Desaparecerán de tu pantalla los mensajes de esta conversación. No se puede deshacer.</p><div class="acts"><button class="btn danger" id="cxY">Sí, borrar</button><button class="btn ghost" id="cxN">Cancelar</button></div></div>`);
+      $('#cxN').onclick = back; $('#cxY').onclick = async () => { try { const cur = (await chatGet(pair)) || D; cur.clear = { ...(cur.clear || {}), [me]: Date.now() }; await chatPut(pair, cur); D = cur; } catch {} toast('🗑️ Historial borrado'); back(); }; };
+  };
+  setTimeout(() => $('#chT')?.focus(), 200);
+}
+async function mensajes() {
+  if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+  modal('<div class="empty">Buscando tus conversaciones… 💬</div>', updMsgBadge);
+  let us = []; try { us = (await waitFor(store.allP(), 'Abriendo mensajes…')).filter(u => u.k !== '_invitacion' && u.k !== state.me.k && !u.blocked); } catch {}
+  const me = state.me.k, df = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const C = await Promise.all(us.map(async u => { const D = await within(chatGet(pairOf(me, u.k)), 5000, null), cl = D?.clear?.[me] || 0, L = (D?.msgs || []).filter(m => m.at > cl), last = L.at(-1), rd = D?.read?.[me] || 0;
+    return { u, last, unread: L.filter(m => m.from !== me && m.at > rd).length }; }));
+  C.sort((a, b) => (b.last?.at || 0) - (a.last?.at || 0) || a.u.name.localeCompare(b.u.name));
+  $('#sheet').innerHTML = `<div class="rk"><h2>💬 Mensajes</h2><p class="note" style="text-align:left;margin-top:0">Deja un mensaje a cualquiera que juegue a IQMe. Le llegará al momento si está conectado, y si no, lo verá cuando entre (le saldrá un aviso en Configuración).</p>
+    ${C.length ? `<div class="rkl">${C.map(c => `<button class="rkr" data-ch="${esc(c.u.k)}"><span class="av" style="background:${avCol(c.u.k)}">${ini(c.u.name)}</span><span class="tx"><b>${esc(c.u.name)}</b><small>${c.last ? `${c.last.from === me ? 'Tú: ' : ''}${esc(c.last.text.slice(0, 40))}${c.last.text.length > 40 ? '…' : ''} · ${df.format(new Date(c.last.at))}` : 'Sin mensajes todavía'}</small></span>${c.unread ? `<em class="unr">${c.unread}</em>` : ''}</button>`).join('')}</div>` : '<p class="note">Todavía no hay más jugadores en IQMe.</p>'}
+    <div class="acts"><button class="btn" data-close>Cerrar</button></div></div>`;
+  document.querySelectorAll('#sheet [data-ch]').forEach(b => b.onclick = () => { const c = C.find(x => x.u.k === b.dataset.ch); if (c) openChat(c.u.k, c.u.name); });
+}
+async function updMsgBadge() { // avisos de mensajes sin leer (en Configuración)
+  if (!state.me || !store.cloud) return; try {
+    const us = (await within(store.allP(), 5000, [])).filter(u => u.k !== '_invitacion' && u.k !== state.me.k); let n = 0;
+    await Promise.all(us.map(async u => { const D = await within(chatGet(pairOf(state.me.k, u.k)), 4000, null); if (!D) return; const rd = D.read?.[state.me.k] || 0, cl = D.clear?.[state.me.k] || 0; n += (D.msgs || []).filter(m => m.from !== state.me.k && m.at > rd && m.at > cl).length; }));
+    const b = $('#hcfgB'); if (b) { b.textContent = n || ''; b.classList.toggle('hide', !n); } const c = $('#cMsgS'); if (c) c.textContent = n ? `${n} sin leer` : 'Escribe a quien quieras';
+    if (n && !updMsgBadge.told) { updMsgBadge.told = 1; toast(`💬 Tienes ${n} mensaje${n === 1 ? '' : 's'} sin leer`); }
+  } catch {}
+}
+/* ---------- MANUAL DE LA APP (sin las reglas de cada juego: esas están en sus Instrucciones) ---------- */
+const MANUAL = [
+  ['👋', 'Entrar en IQMe', ['Escribe tu <b>nombre</b> y tu <b>PIN</b> de 4 números. Con eso entras desde cualquier móvil, tablet u ordenador.', 'La primera vez que alguien se crea un usuario, IQMe le pide la <b>palabra secreta</b> que da la administradora.', 'Si pasas <b>2 días sin jugar</b>, la sesión se cierra sola por seguridad. El botón <b>Salir</b> la cierra cuando quieras.']],
+  ['🏠', 'La pantalla de inicio', ['Arriba: <b>Salir</b>, tu saludo, el número de <b>versión</b> (V…) y la <b>señal de conexión</b>.', 'Toca la <b>versión</b> y verás el <b>🏆 ranking</b> con los mejores jugadores y sus medallas.', 'La <b>señal</b> lleva un punto: 🟢 hay internet, 🔴 no hay. Tócala para ver qué funciona sin conexión.', 'El <b>logo</b>: un toque le da la vuelta (sale el correo de contacto) y dos toques lo hacen grande.', '<b>Mi psicólogo</b> guarda los informes del psicólogo y <b>Configuración</b> tiene todo lo demás. Si te han escrito, sale un numerito en Configuración.', 'El <b>dicho</b>: tócalo y se copia para pegarlo donde quieras; 🔄 trae otro.', 'Debajo están los <b>juegos</b>. Toca uno para jugar.']],
+  ['🎮', 'Dentro de un juego', ['<b>← Volver</b> te lleva al inicio (si la partida está a medias te pregunta antes).', '<b>📖 Instrucciones</b> explica ese juego con dibujos.', 'El <b>⏱ relojito</b> pequeño es el temporizador (ver más abajo).', 'La <b>💡 bombilla</b> se ilumina al acabar una partida: el psicólogo ya tiene tu informe. También puedes tocar el aviso amarillo que sale al final.']],
+  ['🧠', 'Mi psicólogo personal (los informes)', ['Cada partida terminada genera un informe divertido del psicólogo.', 'Filtra por <b>juego</b>, por <b>mes</b> o por <b>día</b> (se pueden combinar).', 'Toca un informe para <b>enviarlo por WhatsApp</b>, <b>guardarlo como imagen</b> o <b>copiar el texto</b>.', '<b>🗑️ Borrarlo todo</b> vacía tus informes (te pide confirmación). Tus niveles y récords no se tocan.']],
+  ['🏆', 'Ranking y medallas', ['Puntos: <b>10</b> por partida terminada, <b>25</b> por cada juego distinto, <b>5</b> por cada día que juegas y <b>10</b> por cada día de tu mejor racha seguida.', 'Medallas: 🐣 primera partida, 🎮 10 partidas, 🏅 50, 🏆 100, 🌈 5 juegos distintos, 🧭 todos los juegos, 🔥 3 días seguidos, ☄️ una semana, 🧠 Reto de ingenio, 🦉 de madrugada, 🐓 madrugador/a.', 'Toca a una persona para ver sus logros y <b>mandarle un mensaje</b>.']],
+  ['💬', 'Mensajes', ['En <b>Configuración → Mensajes</b> están todas tus conversaciones. También desde el ranking, tocando a alguien.', 'Si la otra persona está conectada le llega al momento; si no, lo verá al entrar.', 'En <b>⋯</b> (arriba a la derecha del chat) puedes <b>copiar el chat</b>, <b>enviarlo por WhatsApp</b> o <b>borrar el historial</b> (solo para ti).', 'Los mensajes necesitan internet para llegar a la otra persona.']],
+  ['⚙️', 'Configuración', ['<b>🎨 Temas</b>: cambia los colores de toda la app. Con «Mi tema» eliges tú cada color.', '<b>🔑 Mi PIN y palabra secreta</b>: salen con puntitos; el 👁️ los enseña. Puedes cambiar tu PIN.', '<b>🎮 Mis juegos</b>: esconde los que no quieras ver y activa «Cambiar el orden» para moverlos con los puntitos ⠿.', '<b>⏰ Temporizador</b>, <b>💬 Mensajes</b>, <b>🔊 Sonidos</b> (encender o apagar) y <b>Salir</b>.']],
+  ['⏰', 'El temporizador', ['Elige cuánto rato quieres jugar (5 minutos, 1 hora, lo que quieras).', 'Cuando se acaba suena una alarma, salen <b>pájaros estresados</b> revoloteando y la partida se para (no cuenta).', '<b>Parar</b>: descansas con el pájaro de la hamaca y vuelves al inicio con todo guardado. <b>5 minutitos más</b>: te da una prórroga.']],
+  ['📶', 'Sin internet', ['Puedes seguir jugando: lo que juegues se guarda en el móvil y se sube solo cuando vuelve la conexión.', 'Sin internet no funcionan: jugar online con amigos, crear usuarios nuevos, los mensajes y la administración.']],
+  ['📲', 'Tenerla como una app', ['En el iPhone o iPad: abre IQMe en Safari → botón <b>Compartir</b> → <b>Añadir a pantalla de inicio</b>.', 'En Android: menú ⋮ de Chrome → <b>Instalar aplicación</b>.', 'Si arriba no ves la última versión (V…), cierra la app y vuelve a abrirla.']],
+];
+const MANUAL_ADMIN = ['👑', 'Solo para la administradora', ['<b>Administración</b> (al final del inicio): ver jugadores con su PIN, quitar o devolver el acceso, cambiar PIN, borrar jugadores y poner la palabra secreta.', '<b>📊 Resultados del Reto de ingenio</b> (en Configuración): las barras de todos los jugadores, la media del grupo y cómo mejora cada uno.']];
+function manual() {
+  const S = state.me?.admin ? [...MANUAL, MANUAL_ADMIN] : MANUAL;
+  modal(`<div class="man"><h2>📖 Cómo funciona IQMe</h2><p class="note" style="text-align:left;margin-top:0">Toca cada apartado para abrirlo. Las reglas de cada juego están dentro del juego, en <b>📖 Instrucciones</b>.</p>
+    ${S.map(([e, t, L], i) => `<details ${i ? '' : 'open'}><summary><span>${e}</span>${t}<i>▾</i></summary><ul>${L.map(x => `<li>${x}</li>`).join('')}</ul></details>`).join('')}
+    <div class="acts"><button class="btn" data-close>¡Entendido!</button></div></div>`);
+}
 /* ---------- ORDENAR JUEGOS ARRASTRANDO ---------- */
 let dragged = 0;
 function sortable(list) {
@@ -666,15 +796,15 @@ function setReady(r) { state.report = r; const b = $('#grep'); b.disabled = !r; 
 function showReport(r) {
   $('#toast').classList.add('hide');
   sound('star');
-  modal(`${DOC_SVG}<h2 style="text-align:center">${esc(r.title)}</h2><div class="verdict">${esc(r.verdict)}</div><p>${esc(r.text)}</p><div class="smile">${esc(r.smile)}</div><div class="chips">${r.chips.map(c => `<span>${esc(c)}</span>`).join('')}</div><div class="acts"><button class="btn" data-close>Gracias, doctor</button></div><p class="note">Guardado en «Mi diván».</p>`,
+  modal(`${DOC_SVG}<h2 style="text-align:center">${esc(r.title)}</h2><div class="verdict">${esc(r.verdict)}</div><p>${esc(r.text)}</p><div class="smile">${esc(r.smile)}</div><div class="chips">${r.chips.map(c => `<span>${esc(c)}</span>`).join('')}</div><div class="acts"><button class="btn" data-close>Gracias, doctor</button></div><p class="note">Guardado en «Mi psicólogo».</p>`,
     () => { const b = $('#grep'); b.classList.remove('glow'); });
 }
 const ICOF = { park: 'icono-atasco.webp', c4: 'icono-4enraya.webp', oca: 'icono-oca.webp', parejas: 'icono-parejas.webp', stroop: 'icono-colores.webp', reflex: 'icono-reflejos.webp', sudoku: 'icono-sudoku.webp', pelotas: 'icono-pelotas.webp', solitario: 'icono-solitario.webp', parchis: 'icono-parchis.webp', tetris: 'icono-tetris.webp', candy: 'icono-candy.webp', ingenio: 'icono-ingenio.webp', crucigrama: 'icono-crucigrama.webp' };
 const gameIc = id => ICOF[id] ? `<img src="${IQI(ICOF[id])}" alt="">` : (ICONS[id] || '🎲');
-const RF = { game: '', month: '', day: '' }; // filtros de «Mi diván»
+const RF = { game: '', month: '', day: '' }; // filtros de «Mi psicólogo»
 async function showReports() {
   show('reports'); $('#rlist').innerHTML = '<div class="empty">Abriendo tu expediente…</div>';
-  let a = []; try { a = await waitFor(store.reports(state.me.k), 'Abriendo tu diván…'); } catch {}
+  let a = []; try { a = await waitFor(store.reports(state.me.k), 'Abriendo tu expediente…'); } catch {}
   if (!a.length) { $('#rlist').innerHTML = `<div class="empty">${DOC_SVG}<p>Aún no hay informes.<br>Juega una partida y pulsa la bombilla cuando se ilumine.</p></div>`; return; }
   const df = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const mf = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' });
@@ -703,8 +833,8 @@ async function showReports() {
   $('#rfD').onchange = e => { RF.day = e.target.value; if (RF.day) { RF.month = ''; $('#rfM').value = ''; } draw(); };
   $('#rfX').onclick = () => { RF.game = RF.month = RF.day = ''; $('#rfG').value = $('#rfM').value = $('#rfD').value = ''; draw(); };
   $('#rfDel').onclick = () => {
-    const close = modal(`<div style="text-align:center"><div style="font-size:46px">🗑️</div><h2>¿Borrar todos los informes?</h2><p class="note">Se borrarán los <b>${a.length}</b> informes de «Mi diván» y empezarás de cero. <b>No se puede deshacer.</b><br>Tus partidas, niveles y récords no se tocan.</p><div class="acts"><button class="btn danger" id="rdY">Sí, borrarlo todo</button><button class="btn ghost" data-close>Cancelar</button></div></div>`);
-    $('#rdY').onclick = async () => { $('#rdY').disabled = true; $('#rdY').textContent = 'Borrando…'; try { await store.clearReports(state.me.k); } catch {} close(); RF.game = RF.month = RF.day = ''; const b = $('[data-go=reports] .badge'); if (b) b.remove(); toast('🗑️ Mi diván está vacío: ¡a empezar de nuevo!'); showReports(); };
+    const close = modal(`<div style="text-align:center"><div style="font-size:46px">🗑️</div><h2>¿Borrar todos los informes?</h2><p class="note">Se borrarán los <b>${a.length}</b> informes de «Mi psicólogo» y empezarás de cero. <b>No se puede deshacer.</b><br>Tus partidas, niveles y récords no se tocan.</p><div class="acts"><button class="btn danger" id="rdY">Sí, borrarlo todo</button><button class="btn ghost" data-close>Cancelar</button></div></div>`);
+    $('#rdY').onclick = async () => { $('#rdY').disabled = true; $('#rdY').textContent = 'Borrando…'; try { await store.clearReports(state.me.k); } catch {} close(); RF.game = RF.month = RF.day = ''; const b = $('[data-go=reports] .badge'); if (b) b.remove(); toast('🗑️ Tu psicólogo ha vaciado tu expediente: ¡a empezar de nuevo!'); showReports(); };
   };
   draw();
 }
@@ -714,7 +844,7 @@ function showConfig() {
   $('#snd').classList.toggle('on', state.sound);
   $('#cThemeS').textContent = 'Ahora: ' + (state.skin === 'custom' ? 'Mi tema' : SKINS[state.skin]?.name || '');
   const h = homePrefs().hidden.length; $('#cGamesS').textContent = h ? `${h} escondido${h === 1 ? '' : 's'}` : 'Todos a la vista';
-  $('#cIng').classList.toggle('hide', !state.me.admin);
+  $('#cIng').classList.toggle('hide', !state.me.admin); $('#cMsgS').textContent = store.cloud ? 'Escribe a quien quieras' : 'Necesita internet'; updMsgBadge();
   $('#cPinS').textContent = ls.get('iqme.mypin.' + state.me.k, null) ? 'Ver o cambiar' : 'Cambiar el PIN'; tmrPaint();
 }
 function editor() {
@@ -749,7 +879,7 @@ const api = {
 
 /* ---------- PANTALLA DE ESPERA ---------- */
 async function building(name, isNew, work) {
-  const steps = isNew ? ['Creando tu ficha de jugador', 'Afilando los lápices de colores', 'Preparando tus juegos', 'Abriendo tu diván del psicólogo', 'Buscando tu dicho del día'] : ['Comprobando que eres tú', 'Recogiendo tus partidas', 'Despertando a IQMe', 'Buscando tu dicho del día'];
+  const steps = isNew ? ['Creando tu ficha de jugador', 'Afilando los lápices de colores', 'Preparando tus juegos', 'Abriendo tu psicólogo personal', 'Buscando tu dicho del día'] : ['Comprobando que eres tú', 'Recogiendo tus partidas', 'Despertando a IQMe', 'Buscando tu dicho del día'];
   $('#wT').textContent = isNew ? 'Espera, se está construyendo tu usuario' : 'Espera, estamos preparando tu IQMe';
   $('#wS').textContent = isNew ? `¡Bienvenida/o, ${name}! Esto solo pasa la primera vez.` : `¡Hola otra vez, ${name}!`;
   $('#wL').innerHTML = steps.map(s => `<li><b>✓</b>${esc(s)}</li>`).join(''); $('#wB').style.width = '0';
@@ -898,6 +1028,8 @@ document.addEventListener('click', e => {
   else if (t.id === 'cPin') pinModal();
   else if (t.id === 'cGames') gamesModal();
   else if (t.id === 'cIng') ingenioAdmin();
+  else if (t.id === 'cMsg') mensajes();
+  else if (t.id === 'cMan') manual();
   else if (t.id === 'cTimer' || t.id === 'tmrB') timerModal();
 });
 document.addEventListener('pointerdown', e => { const b = e.target.closest('.k3,.btn,.ib,.skin,.saying'); if (!b || b.disabled) return; sound('press'); try { navigator.vibrate && navigator.vibrate(8); } catch {} });
@@ -907,6 +1039,7 @@ $('#gback').onclick = () => {
   $('#quitG').onclick = () => { $('#modal').classList.add('hide'); goHome(); cheer('quit', 'Has abandonado la partida. ¡La próxima la terminas!'); };
 };
 $('#ghelp').onclick = showHelp;
+$('#ver').addEventListener('click', () => state.me && showRanking());
 $('#saying').addEventListener('click', async e => { if (e.target.closest('#sayN')) return; await copyTxt('«' + SAYINGS[sayI] + '» — IQMe'); sound('star'); const b = $('#saying'); b.classList.add('copied'); setTimeout(() => b.classList.remove('copied'), 1400); toast('📋 Dicho copiado'); });
 $('#grep').onclick = () => state.report && showReport(state.report);
 $('#snd').onclick = () => { state.sound = !state.sound; ls.set('iqme.sound', state.sound); $('#snd').classList.toggle('on', state.sound); sound('tap'); };

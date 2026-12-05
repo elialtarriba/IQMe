@@ -216,7 +216,7 @@ const state = { me: null, custom: ls.get('iqme.custom', null) || { ...DEF_CUSTOM
 setSkin(state.skin);
 
 /* ---------- JUEGOS ---------- */
-const VERSION = 'V12'; // versión de la app: se ve en el inicio
+const VERSION = 'V13'; // versión de la app: se ve en el inicio
 const GAMES = [
   { id: 'park', short: 'Saca el coche rojo', name: 'Atasco', sub: 'Saca tu coche rojo del parking', tag: 'Pensar', c: '#2ec4b6', mod: './park.js' },
   { id: 'c4', short: 'Máquina, móvil u online', name: '4 en raya', sub: 'Contra la máquina, en el móvil o online', tag: 'Divertirse', c: '#2a5bd7', mod: './c4.js' },
@@ -633,18 +633,18 @@ async function repsOf(k) {
 let rankCache = null;
 async function rankData(force) {
   if (rankCache && !force && Date.now() - rankCache.t < 120000) return rankCache.L;
-  const us = (await store.allP()).filter(u => u.k !== '_invitacion' && !u.blocked);
-  const L = await Promise.all(us.map(async u => ({ u, ...logrosDe(await within(repsOf(u.k), 6000, [])) })));
+  const us = (await store.allP()).filter(u => u.k !== '_invitacion' && !u.blocked), R = await rankRules(); // solo cuentan las partidas desde el último reinicio y no quitadas
+  const L = await Promise.all(us.map(async u => ({ u, ...logrosDe((await within(repsOf(u.k), 6000, [])).filter(r => r.at >= R.from && !R.excl.has(r.id))) })));
   L.sort((a, b) => b.pts - a.pts || b.n - a.n); rankCache = { t: Date.now(), L }; return L;
 }
 async function showRanking() {
   sound('star'); modal('<div class="empty">Contando puntos y medallas… 🏅</div>');
   let L; try { L = await waitFor(rankData(true), 'Preparando el ranking…'); } catch { $('#sheet').innerHTML = '<p>No he podido leer los jugadores. Comprueba internet.</p><div class="acts"><button class="btn" data-close>Cerrar</button></div>'; return; }
-  const df = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' }), top = L.slice(0, 3), med = ['🥇', '🥈', '🥉'], ord = [1, 0, 2];
+  const df = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' }), top = L.filter(p => p.pts > 0).slice(0, 3), med = ['🥇', '🥈', '🥉'], ord = [1, 0, 2];
   const me = state.me.k;
   $('#sheet').innerHTML = `<div class="rk"><h2>🏆 Ranking de IQMe</h2><p class="note" style="margin:-4px 0 6px">Toca a alguien para ver sus logros y mandarle un mensaje 💬</p>
-    ${top.length ? `<div class="podio">${ord.filter(i => top[i]).map(i => { const p = top[i]; return `<button class="pd p${i + 1}" data-rk="${esc(p.u.k)}"><span class="av" style="background:${avCol(p.u.k)}">${ini(p.u.name)}</span><b>${esc(p.u.name)}</b><small>${p.pts} pts</small><div class="step">${med[i]}</div></button>`; }).join('')}</div>` : ''}
-    <div class="rkl">${L.map((p, i) => `<button class="rkr ${p.u.k === me ? 'me' : ''}" data-rk="${esc(p.u.k)}"><i>${med[i] || i + 1}</i><span class="av" style="background:${avCol(p.u.k)}">${ini(p.u.name)}</span><span class="tx"><b>${esc(p.u.name)}${p.u.k === me ? ' (tú)' : ''}</b><small>${p.n} partida${p.n === 1 ? '' : 's'} · ${p.juegos} juego${p.juegos === 1 ? '' : 's'}${p.last ? ' · ' + df.format(new Date(p.last)) : ''}</small><span class="bd">${p.L.slice(-6).map(([e, t]) => `<em title="${esc(t)}">${e}</em>`).join('')}</span></span><strong>${p.pts}<small>pts</small></strong></button>`).join('')}</div>
+    ${!top.length ? '<div class="secb" style="text-align:center"><b style="font:700 18px var(--fh)">🏁 ¡Ranking recién estrenado!</b><small style="color:var(--soft);font-weight:700">Todos empezáis con 0 puntos. La primera partida que acabéis ya cuenta.</small></div>' : ''}${top.length ? `<div class="podio">${ord.filter(i => top[i]).map(i => { const p = top[i]; return `<button class="pd p${i + 1}" data-rk="${esc(p.u.k)}"><span class="av" style="background:${avCol(p.u.k)}">${ini(p.u.name)}</span><b>${esc(p.u.name)}</b><small>${p.pts} pts</small><div class="step">${med[i]}</div></button>`; }).join('')}</div>` : ''}
+    <div class="rkl">${L.map((p, i) => `<button class="rkr ${p.u.k === me ? 'me' : ''}" data-rk="${esc(p.u.k)}"><i>${p.pts > 0 && med[i] ? med[i] : i + 1}</i><span class="av" style="background:${avCol(p.u.k)}">${ini(p.u.name)}</span><span class="tx"><b>${esc(p.u.name)}${p.u.k === me ? ' (tú)' : ''}</b><small>${p.n} partida${p.n === 1 ? '' : 's'} · ${p.juegos} juego${p.juegos === 1 ? '' : 's'}${p.last ? ' · ' + df.format(new Date(p.last)) : ''}</small><span class="bd">${p.L.slice(-6).map(([e, t]) => `<em title="${esc(t)}">${e}</em>`).join('')}</span></span><strong>${p.pts}<small>pts</small></strong></button>`).join('')}</div>
     <details class="rkh"><summary>¿Cómo se ganan los puntos?</summary><p>10 por cada partida terminada · 25 por cada juego distinto que pruebas · 5 por cada día que juegas · 10 por cada día de tu mejor racha seguida. Las medallas salen solas al conseguir cosas (10 partidas, 5 juegos distintos, 3 días seguidos, jugar de madrugada…).</p></details>
     <div class="acts"><button class="btn" data-close>Cerrar</button></div></div>`;
   document.querySelectorAll('#sheet [data-rk]').forEach(b => b.onclick = () => { const p = L.find(x => x.u.k === b.dataset.rk); if (p) perfil(p); });
@@ -731,12 +731,51 @@ const MANUAL = [
   ['📶', 'Sin internet', ['Puedes seguir jugando: lo que juegues se guarda en el móvil y se sube solo cuando vuelve la conexión.', 'Sin internet no funcionan: jugar online con amigos, crear usuarios nuevos, los mensajes y la administración.']],
   ['📲', 'Tenerla como una app', ['En el iPhone o iPad: abre IQMe en Safari → botón <b>Compartir</b> → <b>Añadir a pantalla de inicio</b>.', 'En Android: menú ⋮ de Chrome → <b>Instalar aplicación</b>.', 'Si arriba no ves la última versión (V…), cierra la app y vuelve a abrirla.']],
 ];
-const MANUAL_ADMIN = ['👑', 'Solo para la administradora', ['<b>Administración</b> (al final del inicio): ver jugadores con su PIN, quitar o devolver el acceso, cambiar PIN, borrar jugadores y poner la palabra secreta.', '<b>📊 Resultados del Reto de ingenio</b> (en Configuración): las barras de todos los jugadores, la media del grupo y cómo mejora cada uno.']];
+const MANUAL_ADMIN = ['👑', 'Solo para la administradora', ['<b>Administración</b> (al final del inicio): ver jugadores con su PIN, quitar o devolver el acceso, cambiar PIN, borrar jugadores y poner la palabra secreta.', '<b>📊 Resultados del Reto de ingenio</b> (en Configuración): las barras de todos los jugadores, la media del grupo y cómo mejora cada uno.', '<b>🏆 Gestionar el ranking</b> (en Configuración): quita partidas que no deben contar o reinicia el ranking a 0. No se borra nada de los jugadores y se puede deshacer.']];
 function manual() {
   const S = state.me?.admin ? [...MANUAL, MANUAL_ADMIN] : MANUAL;
   modal(`<div class="man"><h2>📖 Cómo funciona IQMe</h2><p class="note" style="text-align:left;margin-top:0">Toca cada apartado para abrirlo. Las reglas de cada juego están dentro del juego, en <b>📖 Instrucciones</b>.</p>
     ${S.map(([e, t, L], i) => `<details ${i ? '' : 'open'}><summary><span>${e}</span>${t}<i>▾</i></summary><ul>${L.map(x => `<li>${x}</li>`).join('')}</ul></details>`).join('')}
     <div class="acts"><button class="btn" data-close>¡Entendido!</button></div></div>`);
+}
+/* ---------- SOLO ADMINISTRADORA: gestionar el ranking (quitar partidas y empezar de 0) ---------- */
+// No se borra nada de los jugadores: en meta/settings se guarda desde cuándo cuenta el ranking y qué partidas no cuentan
+const rankRules = async () => { const s = await store.getSettings().catch(() => ({})); return { s, from: s.rankFrom || 0, excl: new Set(s.rankExcl || []) }; };
+async function saveRank(patch) { const s = await store.getSettings().catch(() => ({})); await store.setSettings({ ...s, ...patch }); rankCache = null; }
+async function rankAdmin() {
+  if (!state.me?.admin) return;
+  modal('<div class="empty">Abriendo la gestión del ranking…</div>');
+  let us = [], R; try { R = await waitFor(rankRules(), 'Leyendo el ranking…'); us = (await store.allP()).filter(u => u.k !== '_invitacion'); } catch { $('#sheet').innerHTML = '<p>No he podido leer los datos. Comprueba internet.</p><div class="acts"><button class="btn" data-close>Cerrar</button></div>'; return; }
+  const df = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const data = await waitFor(Promise.all(us.map(async u => { const reps = await within(repsOf(u.k), 6000, []); return { u, reps, cuentan: reps.filter(r => r.at >= R.from && !R.excl.has(r.id)).length }; })), 'Contando partidas…');
+  data.sort((a, b) => b.cuentan - a.cuentan);
+  $('#sheet').innerHTML = `<div class="rk"><h2>🏆 Gestionar el ranking</h2><p class="note" style="text-align:left;margin-top:0">Solo lo ves tú. Aquí decides qué partidas cuentan para el ranking. <b>No se borra nada</b> de los jugadores: sus informes siguen en «Mi psicólogo personal».</p>
+    <div class="secb"><div class="sech"><b>🔄 Empezar de 0</b><small>${R.from ? `Ahora el ranking cuenta las partidas desde el ${df.format(new Date(R.from))}` : 'Ahora el ranking cuenta todas las partidas desde el principio.'}</small></div>
+      <button class="btn danger" id="raReset">Reiniciar el ranking a 0 desde ahora</button>${R.from ? '<button class="btn ghost" id="raUndo">↶ Deshacer el reinicio (volver a contar todo)</button>' : ''}</div>
+    <div class="secb"><div class="sech"><b>🗑️ Quitar partidas del ranking</b><small>Toca un jugador para ver sus partidas y quitar las que no deben contar (por ejemplo, pruebas o trampas).</small></div>
+      <div class="rkl">${data.map(d => `<button class="rkr" data-ra="${esc(d.u.k)}"><span class="av" style="background:${avCol(d.u.k)}">${ini(d.u.name)}</span><span class="tx"><b>${esc(d.u.name)}</b><small>${d.cuentan} partida${d.cuentan === 1 ? '' : 's'} cuentan · ${d.reps.length} en total</small></span><strong>›</strong></button>`).join('')}</div></div>
+    ${R.excl.size ? `<button class="btn ghost" id="raAll">Volver a contar las ${R.excl.size} partida${R.excl.size === 1 ? '' : 's'} quitada${R.excl.size === 1 ? '' : 's'}</button>` : ''}
+    <div class="acts"><button class="btn" data-close>Cerrar</button></div></div>`;
+  $('#raReset').onclick = () => { modal(`<div style="text-align:center"><div style="font-size:46px">🔄</div><h2>¿Reiniciar el ranking?</h2><p class="note">Todos empezarán con <b>0 puntos</b> y solo contarán las partidas que se jueguen a partir de ahora. Los informes de cada jugador no se borran. Podrás deshacerlo.</p><div class="acts"><button class="btn danger" id="raY">Sí, empezar de 0</button><button class="btn ghost" id="raN">Cancelar</button></div></div>`);
+    $('#raN').onclick = rankAdmin; $('#raY').onclick = async () => { try { await saveRank({ rankFrom: Date.now() }); toast('🔄 Ranking a 0: ¡que empiece la competición!'); } catch { toast('📶 No se ha podido guardar'); } rankAdmin(); }; };
+  if ($('#raUndo')) $('#raUndo').onclick = async () => { try { await saveRank({ rankFrom: 0 }); toast('↶ El ranking vuelve a contarlo todo'); } catch { toast('📶 No se ha podido guardar'); } rankAdmin(); };
+  if ($('#raAll')) $('#raAll').onclick = async () => { try { await saveRank({ rankExcl: [] }); toast('Todas las partidas vuelven a contar'); } catch { toast('📶 No se ha podido guardar'); } rankAdmin(); };
+  document.querySelectorAll('#sheet [data-ra]').forEach(b => b.onclick = () => { const d = data.find(x => x.u.k === b.dataset.ra); if (d) rankPartidas(d, R); });
+}
+function rankPartidas(d, R) {
+  const df = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const reps = [...d.reps].sort((a, b) => b.at - a.at), excl = new Set(R.excl);
+  const draw = () => {
+    const cuentan = reps.filter(r => r.at >= R.from && !excl.has(r.id)).length;
+    $('#sheet').innerHTML = `<div class="rk"><h2>${esc(d.u.name)}</h2><p class="note" style="margin-top:-4px">${cuentan} de ${reps.length} partidas cuentan para el ranking</p>
+      ${reps.length ? `<div class="rkl">${reps.map(r => { const g = GAMES.find(x => x.id === r.game) || { id: r.game, name: r.game }, antes = r.at < R.from, fuera = excl.has(r.id);
+        return `<div class="rkr ${fuera || antes ? 'off' : ''}" style="cursor:default"><span class="gi">${gameIc(g.id)}</span><span class="tx"><b>${esc(g.name)}</b><small>${esc(df.format(new Date(r.at)))}${r.verdict ? ' · ' + esc(r.verdict) : ''}${antes ? ' · antes del reinicio' : ''}</small></span>${antes ? '' : `<button class="btn sm ${fuera ? '' : 'ghost rdel'}" data-x="${esc(r.id)}">${fuera ? 'Volver a contar' : 'Quitar'}</button>`}</div>`; }).join('')}</div>` : '<p class="note">Todavía no ha jugado ninguna partida.</p>'}
+      <div class="acts">${reps.some(r => r.at >= R.from && !excl.has(r.id)) ? '<button class="btn ghost rdel" id="rpAll">Quitar todas sus partidas</button>' : ''}<button class="btn" id="rpBack">← Volver</button></div></div>`;
+    document.querySelectorAll('#sheet [data-x]').forEach(b => b.onclick = async () => { const id = b.dataset.x; excl.has(id) ? excl.delete(id) : excl.add(id); b.disabled = true; try { await saveRank({ rankExcl: [...excl] }); R.excl = excl; sound('tap'); } catch { toast('📶 No se ha podido guardar'); } draw(); });
+    if ($('#rpAll')) $('#rpAll').onclick = async () => { reps.forEach(r => r.at >= R.from && excl.add(r.id)); try { await saveRank({ rankExcl: [...excl] }); R.excl = excl; toast(`Partidas de ${d.u.name} fuera del ranking`); } catch { toast('📶 No se ha podido guardar'); } draw(); };
+    $('#rpBack').onclick = rankAdmin;
+  };
+  draw();
 }
 /* ---------- ORDENAR JUEGOS ARRASTRANDO ---------- */
 let dragged = 0;
@@ -844,7 +883,7 @@ function showConfig() {
   $('#snd').classList.toggle('on', state.sound);
   $('#cThemeS').textContent = 'Ahora: ' + (state.skin === 'custom' ? 'Mi tema' : SKINS[state.skin]?.name || '');
   const h = homePrefs().hidden.length; $('#cGamesS').textContent = h ? `${h} escondido${h === 1 ? '' : 's'}` : 'Todos a la vista';
-  $('#cIng').classList.toggle('hide', !state.me.admin); $('#cMsgS').textContent = store.cloud ? 'Escribe a quien quieras' : 'Necesita internet'; updMsgBadge();
+  $('#cIng').classList.toggle('hide', !state.me.admin); $('#cRank').classList.toggle('hide', !state.me.admin); $('#cMsgS').textContent = store.cloud ? 'Escribe a quien quieras' : 'Necesita internet'; updMsgBadge();
   $('#cPinS').textContent = ls.get('iqme.mypin.' + state.me.k, null) ? 'Ver o cambiar' : 'Cambiar el PIN'; tmrPaint();
 }
 function editor() {
@@ -1028,6 +1067,7 @@ document.addEventListener('click', e => {
   else if (t.id === 'cPin') pinModal();
   else if (t.id === 'cGames') gamesModal();
   else if (t.id === 'cIng') ingenioAdmin();
+  else if (t.id === 'cRank') rankAdmin();
   else if (t.id === 'cMsg') mensajes();
   else if (t.id === 'cMan') manual();
   else if (t.id === 'cTimer' || t.id === 'tmrB') timerModal();

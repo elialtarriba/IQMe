@@ -4,7 +4,7 @@ const svg = b => `<svg viewBox="0 0 110 84">${b}</svg>`;
 const holes = (fill) => Array.from({ length: 4 }, (_, c) => Array.from({ length: 3 }, (_, r) => `<circle cx="${30 + c * 16}" cy="${26 + r * 16}" r="6" fill="${fill(c, r)}"/>`).join('')).join('');
 const B = (cells, extra = '') => `<svg viewBox="0 0 220 130"><rect x="50" y="10" width="120" height="104" rx="12" fill="#0e5368"/>${Array.from({ length: 20 }, (_, i) => { const c = i % 5, r = i / 5 | 0, k = cells[r * 5 + c]; return `<circle cx="${68 + c * 21}" cy="${28 + r * 23}" r="8.5" fill="${k === 'R' ? '#e8452c' : k === 'Y' ? '#f2b81c' : '#fbf1df'}"/>`; }).join('')}${extra}</svg>`;
 export const HELP = { title: '4 en raya', steps: [
-  { t: 'Suelta tu ficha', d: 'Toca una columna: la ficha cae hasta el hueco más bajo.', img: B('...............Y.R..', '<circle cx="110" cy="0" r="9" fill="#e8452c"/><path d="M110 12v8" stroke="#4a3426" stroke-width="3" stroke-linecap="round"/>') },
+  { t: 'Arrastra tu ficha', d: 'Coge tu ficha de debajo del tablero, llévala encima de una columna y suéltala: cae hasta el hueco más bajo. (También puedes tocar la columna.)', img: B('...............Y.R..', '<circle cx="110" cy="0" r="9" fill="#e8452c"/><path d="M110 12v8" stroke="#4a3426" stroke-width="3" stroke-linecap="round"/>') },
   { t: 'Haz 4 en raya', d: 'Gana quien junte 4 de su color: en fila, en columna o en diagonal.', img: B('...R...RY.YRYY.RYYRY', '<path d="M68 97L131 28" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".85"/>') },
   { t: 'Juega con quien quieras', d: 'Contra la máquina, a dos en el mismo móvil u online con un código de 4 letras.', img: `<svg viewBox="0 0 220 130"><rect x="28" y="20" width="62" height="92" rx="12" fill="#fbf1df" stroke="#4a3426" stroke-width="2.5"/><rect x="130" y="20" width="62" height="92" rx="12" fill="#fbf1df" stroke="#4a3426" stroke-width="2.5"/><text x="59" y="72" font-size="17" font-weight="900" text-anchor="middle" fill="#e8452c" font-family="sans-serif">KXPT</text><text x="161" y="72" font-size="17" font-weight="900" text-anchor="middle" fill="#0e5368" font-family="sans-serif">KXPT</text><path d="M96 66h28" stroke="#4a3426" stroke-width="3" stroke-dasharray="5 4"/></svg>` },
 ] };
@@ -60,7 +60,7 @@ export function mount(root, api) {
   .c4 .dot{width:22px;height:22px;border-radius:50%;display:inline-block;box-shadow:inset 0 -3px 0 #0003}
   .board{--cell:min(calc((100vw - 48px)/7),calc((100dvh - 260px)/6),62px);display:grid;grid-template-columns:repeat(7,var(--cell));gap:0;padding:8px;border-radius:calc(var(--r)*.9);background:var(--c4b,var(--acc4));box-shadow:0 10px 0 color-mix(in srgb,var(--c4b,var(--acc4)) 60%,#000),0 20px 40px #0004;position:relative}
   .col{display:grid;grid-template-rows:repeat(6,var(--cell));cursor:pointer;border-radius:12px}
-  .col:hover{background:#ffffff1a}
+  @media (hover:hover){.col:hover{background:#ffffff1a}}
   .cell{display:grid;place-items:center}
   .cell i{width:82%;height:82%;border-radius:50%;background:var(--bg);box-shadow:inset 0 4px 6px #0004;display:block}
   html[data-skin=arcade] .cell i,html[data-skin=arcade] .c4 .dot{border-radius:0}
@@ -70,6 +70,19 @@ export function mount(root, api) {
   @keyframes fall{from{transform:translateY(calc(var(--h) * -1))}}
   .cell i.win{animation:pulse .7s ease-in-out infinite alternate;outline:3px solid #fff}
   @keyframes pulse{to{transform:scale(.82)}}
+  .c4tray{position:relative;width:min(300px,80%);height:calc(var(--cell,56px)*1.5);margin-top:4px;border-radius:50%;background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--c4b,var(--acc4)) 80%,#fff),var(--c4b,var(--acc4)) 70%);box-shadow:0 8px 0 color-mix(in srgb,var(--c4b,var(--acc4)) 55%,#000),0 14px 22px #0003;display:flex;align-items:center;justify-content:center}
+  .c4tray .pile{position:absolute;left:12%;top:50%;transform:translateY(-50%);display:flex}
+  .c4tray .pile i{width:34px;height:14px;border-radius:50%;margin-left:-10px;box-shadow:inset 0 -3px 0 #0003,0 2px 0 #0003}
+  .c4chip{width:calc(var(--cell,56px)*.95);height:calc(var(--cell,56px)*.95);border-radius:50%;cursor:grab;touch-action:none;box-shadow:inset 0 -6px 0 #0003,inset 0 4px 0 #fff6,0 6px 10px #0004;position:relative;z-index:2;transition:transform .15s}
+  .c4chip::after{content:"";position:absolute;inset:18%;border-radius:50%;border:3px solid #0002}
+  .c4chip.wait{opacity:.35;cursor:default;filter:grayscale(.4)}
+  .c4chip.go{animation:c4bob 1.4s ease-in-out infinite}@keyframes c4bob{50%{transform:translateY(-6px)}}
+  .c4chip.lift{opacity:.25;animation:none}
+  .c4ghost{position:fixed;z-index:999;pointer-events:none;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;box-shadow:inset 0 -6px 0 #0003,inset 0 4px 0 #fff6,0 12px 18px #0005}
+  .c4ghost::after{content:"";position:absolute;inset:18%;border-radius:50%;border:3px solid #0002}
+  .col.hov{background:#ffffff40;box-shadow:inset 0 0 0 3px #fff9}
+  .c4 .dragtip{font-weight:800;color:var(--soft);font-size:14.5px;text-align:center;margin-top:-2px}
+  html[data-skin=arcade] .c4chip,html[data-skin=arcade] .c4ghost{border-radius:0}
   .codebox{font-family:var(--fh);font-size:40px;letter-spacing:8px;text-align:center;background:var(--bg2);border-radius:16px;padding:8px}
   </style><div class="c4" id="c4"></div>`;
   const box = root.querySelector('#c4'), esc = api.esc;
@@ -100,8 +113,25 @@ export function mount(root, api) {
     box.innerHTML = `<div class="status">${msg}</div>
       ${G.mode === 'online' ? `<div class="note">Partida <b>${esc(G.code)}</b> · ${esc(G.red)} <span class="dot" style="width:12px;height:12px;background:${st.pR}"></span> contra ${esc(G.yellow || '¿?')} <span class="dot" style="width:12px;height:12px;background:${st.pY}"></span></div>` : ''}
       <div class="board" style="--pR:${st.pR};--pY:${st.pY}">${Array.from({ length: C }, (_, c) => `<div class="col" data-c="${c}">${Array.from({ length: R }, (_, r) => { const i = r * C + c, v = G.b[i]; return `<div class="cell"><i class="${v !== '.' ? v : ''} ${i === newIdx ? 'new' : ''} ${wc.has(i) ? 'win' : ''}" style="--h:${(r + 1) * 100}%"></i></div>`; }).join('')}</div>`).join('')}</div>
+      ${!(w || full(G.b)) ? (() => { const can = canPlay(), col = st['p' + G.turn], other = st['p' + (G.turn === 'R' ? 'Y' : 'R')];
+        return `<div class="c4tray"><span class="pile"><i style="background:${other}"></i><i style="background:${col}"></i><i style="background:${other}"></i></span><div class="c4chip ${can ? 'go' : 'wait'}" id="c4chip" style="background:${col}"></div></div><div class="dragtip">${can ? '👆 Coge tu ficha y suéltala encima de una columna' : G.mode === 'ai' ? '🤖 La máquina está pensando…' : '⏳ Espera tu turno'}</div>`; })() : ''}
       <div class="seg" style="width:min(460px,100%)">${(w || full(G.b)) ? `<button class="btn" data-again>Otra partida</button>` : ''}<button class="btn ghost" data-menu>Menú</button></div>`;
   }
+  const canPlay = () => G && !G.over && !aiBusy && !(G.mode === 'online' && (G.turn !== G.me || !G.yellow)) && !(G.mode === 'ai' && G.turn !== G.me);
+  const landSound = () => setTimeout(() => api.sound('click'), 360); // la ficha llega abajo: ¡clac!
+  /* arrastrar la ficha desde la bandeja hasta una columna */
+  let D = null, noClick = 0;
+  const colAt = (x, y) => { const bd = box.querySelector('.board'); if (!bd) return null; const r = bd.getBoundingClientRect(); if (x < r.left || x > r.right || y > r.bottom || y < r.top - 160) return null; return [...bd.querySelectorAll('.col')].find(c => { const q = c.getBoundingClientRect(); return x >= q.left && x <= q.right; }) || null; };
+  const hov = c => box.querySelectorAll('.col.hov').forEach(x => x !== c && x.classList.remove('hov')) || (c && c.classList.add('hov'));
+  box.addEventListener('pointerdown', e => {
+    const ch = e.target.closest('#c4chip'); if (!ch || !canPlay()) return; e.preventDefault();
+    D = { id: e.pointerId, ch, g: document.createElement('div') }; D.g.className = 'c4ghost'; D.g.style.background = ch.style.background; document.body.appendChild(D.g); ch.classList.add('lift');
+    D.g.style.left = e.clientX + 'px'; D.g.style.top = e.clientY + 'px'; api.sound('pick');
+  });
+  const onMove = e => { if (!D || e.pointerId !== D.id) return; e.preventDefault(); D.g.style.left = e.clientX + 'px'; D.g.style.top = e.clientY + 'px'; hov(colAt(e.clientX, e.clientY)); };
+  const onUp = e => { if (!D || e.pointerId !== D.id) return; const d = D; D = null; d.g.remove(); d.ch.classList.remove('lift'); noClick = Date.now();
+    const c = e.type === 'pointerup' ? colAt(e.clientX, e.clientY) : null; hov(null); if (c) play(+c.dataset.c); };
+  addEventListener('pointermove', onMove, { passive: false }); addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
   function track(b, c) { // estadística de quien juega en este dispositivo
     const op = G.me === 'R' ? 'Y' : 'R', wins = winningCols(b, G.me), threats = winningCols(b, op);
     if (wins.length && !wins.includes(c)) G.missedWins++;
@@ -122,10 +152,10 @@ export function mount(root, api) {
     if (G.mode === 'ai' && G.turn !== G.me) return;
     const r = drop(G.b, c); if (r < 0) { api.sound('bump'); return; }
     if (G.mode !== 'local' || G.turn === 'R') track(G.b, c);
-    G.b = put(G.b, c, G.turn); G.turn = G.turn === 'R' ? 'Y' : 'R'; api.sound('drop'); draw(r * C + c);
+    G.b = put(G.b, c, G.turn); G.turn = G.turn === 'R' ? 'Y' : 'R'; api.sound('tap'); landSound(); draw(r * C + c);
     if (G.mode === 'online') { try { await api.store.db.doc('games/' + G.code).set({ code: G.code, red: G.red, yellow: G.yellow, b: G.b, turn: G.turn, at: Date.now() }); } catch { api.toast('No se pudo enviar la jugada'); } }
     if (finished()) return;
-    if (G.mode === 'ai') { aiBusy = true; setTimeout(() => { const m = aiMove(G.b, 'Y', G.lvl), rr = drop(G.b, m); G.b = put(G.b, m, 'Y'); G.turn = 'R'; aiBusy = false; api.sound('drop'); draw(rr * C + m); finished(); }, 380); }
+    if (G.mode === 'ai') { aiBusy = true; setTimeout(() => { const m = aiMove(G.b, 'Y', G.lvl), rr = drop(G.b, m); G.b = put(G.b, m, 'Y'); G.turn = 'R'; aiBusy = false; landSound(); draw(rr * C + m); finished(); }, 700); }
   }
   function listen(code) {
     if (unsub) unsub();
@@ -134,7 +164,7 @@ export function mount(root, api) {
       let idx = -1; if (changed) { for (let i = 0; i < d.b.length; i++) if (d.b[i] !== G.b[i] && d.b[i] !== '.') idx = i; }
       const wasEmpty = !G.yellow && d.yellow; G.yellow = d.yellow; G.red = d.red;
       if (d.b === '.'.repeat(R * C) && G.b !== d.b) { Object.assign(G, { moves: 0, center: 0, missedWins: 0, missedBlocks: 0, blocks: 0, over: false, t0: Date.now() }); api.clearReport(); }
-      G.b = d.b; G.turn = d.turn; if (changed || wasEmpty) { if (changed && idx >= 0) api.sound('drop'); if (wasEmpty) api.toast(d.yellow + ' se ha unido. ¡A jugar!'); draw(idx); finished(); }
+      G.b = d.b; G.turn = d.turn; if (changed || wasEmpty) { if (changed && idx >= 0) landSound(); if (wasEmpty) api.toast(d.yellow + ' se ha unido. ¡A jugar!'); draw(idx); finished(); }
     }, () => api.toast('Se perdió la conexión con la partida'));
   }
   async function create() {
@@ -155,6 +185,7 @@ export function mount(root, api) {
     };
   }
   box.addEventListener('click', async e => {
+    if (Date.now() - noClick < 350) return;
     const t = e.target.closest('[data-c],[data-ai],[data-local],[data-new],[data-join],[data-again],[data-menu]'); if (!t) return;
     if (t.dataset.c != null) play(+t.dataset.c);
     else if (t.dataset.ai) start('ai', { lvl: t.dataset.ai });
@@ -168,5 +199,5 @@ export function mount(root, api) {
     }
   });
   menu();
-  return { busy: () => !!(G && !G.over && G.moves > 0), unmount() { if (unsub) unsub(); } };
+  return { busy: () => !!(G && !G.over && G.moves > 0), unmount() { if (unsub) unsub(); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp); D && D.g.remove(); } };
 }

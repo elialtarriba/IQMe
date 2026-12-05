@@ -67,9 +67,18 @@ export function sound(name) {
 }
 
 /* ---------- AVISOS, MODAL, CONFETI ---------- */
-let tt; export function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.remove('hide'); clearTimeout(tt); tt = setTimeout(() => t.classList.add('hide'), 2600); }
+let tt; /* el aviso del psicólogo: se puede tocar y abre el informe directamente (en todos los juegos) */
+const openPsy = () => { if (state.report) showReport(state.report); else toast('⏳ El psicólogo está terminando tu informe…'); };
+const PSY_HTML = '<span class="pb">💡</span><span class="pt">El psicólogo ya tiene tu informe<b>Toca aquí para leerlo</b></span>';
+function psyLinks(root) { root.querySelectorAll('.note').forEach(n => { if (!/bombilla/i.test(n.textContent) || !/psic[oó]logo/i.test(n.textContent)) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'psyGo'; b.innerHTML = PSY_HTML; b.onclick = e => { e.stopPropagation(); sound('tap'); openPsy(); }; n.replaceWith(b); }); }
+export function toast(m) {
+  const t = $('#toast'), psy = /pulsa la bombilla/i.test(m); clearTimeout(tt);
+  if (psy) { t.innerHTML = PSY_HTML; t.className = 'psyT'; t.onclick = () => { t.classList.add('hide'); openPsy(); }; }
+  else { t.textContent = m; t.className = ''; t.onclick = null; }
+  t.classList.remove('hide'); tt = setTimeout(() => t.classList.add('hide'), psy ? 6000 : 2600);
+}
 export function modal(html, onclose) {
-  $('#sheet').innerHTML = html; $('#modal').classList.remove('hide');
+  $('#sheet').innerHTML = html; psyLinks($('#sheet')); $('#modal').classList.remove('hide');
   const close = () => { $('#modal').classList.add('hide'); onclose && onclose(); };
   $('#modal').onclick = e => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) close(); };
   return close;
@@ -179,6 +188,10 @@ const store = {
   async delP(k) { if (this.cloud) { try { const q = await this.db.collection('players/' + k + '/reports').get(); for (const d of q.docs) await this.db.doc('players/' + k + '/reports/' + d.id).delete(); } catch {} try { await this.db.doc('secrets/' + k).delete(); } catch {} return this.db.doc('players/' + k).delete(); } localStorage.removeItem('iqme.s.' + k); localStorage.removeItem('iqme.p.' + k); localStorage.removeItem('iqme.r.' + k); },
   async allP() { if (this.cloud) { const q = await this.db.collection('players').get(); return q.docs.map(d => ({ k: d.id, ...d.data() })); } return Object.keys(localStorage).filter(x => x.startsWith('iqme.p.')).map(x => ({ k: x.slice(7), ...ls.get(x, {}) })); },
   async addReport(k, r) { if (this.cloud) return this.db.collection('players/' + k + '/reports').doc(r.id).set(r); const a = ls.get('iqme.r.' + k, []); a.push(r); ls.set('iqme.r.' + k, a.slice(-300)); if (this.offline) this.pend('reps', k, o => { (o[k] = o[k] || []).push(r); }); },
+  async clearReports(k) {
+    ls.set('iqme.r.' + k, []); const p = ls.get('iqme.pend', null); if (p && p.reps && p.reps[k]) { delete p.reps[k]; ls.set('iqme.pend', p); }
+    if (this.cloud) { const q = await this.db.collection('players/' + k + '/reports').get(); await Promise.all(q.docs.map(d => this.db.doc('players/' + k + '/reports/' + d.id).delete())); }
+  },
   async reports(k) { if (this.cloud) { const q = await this.db.collection('players/' + k + '/reports').orderBy('at', 'desc').limit(300).get(); const L = q.docs.map(d => d.data()); ls.set('iqme.r.' + k, L.slice(0, 300)); return L; } return ls.get('iqme.r.' + k, []).sort((a, b) => b.at - a.at); },
   async getProg(k, g) { if (this.cloud) { const s = await this.db.doc('players/' + k + '/progress/' + g).get(); const d = s.exists ? s.data() : {}; ls.set('iqme.g.' + k + '.' + g, d); return d; } return ls.get('iqme.g.' + k + '.' + g, {}); },
   async setProg(k, g, v) { ls.set('iqme.g.' + k + '.' + g, v); if (this.cloud) return this.db.doc('players/' + k + '/progress/' + g).set(v); if (this.offline) this.pend('prog', k, o => { (o[k] = o[k] || {})[g] = v; }); },
@@ -188,7 +201,7 @@ const state = { me: null, custom: ls.get('iqme.custom', null) || { ...DEF_CUSTOM
 setSkin(state.skin);
 
 /* ---------- JUEGOS ---------- */
-const VERSION = 'V6'; // versión de la app: se ve en el inicio
+const VERSION = 'V7'; // versión de la app: se ve en el inicio
 const GAMES = [
   { id: 'park', short: 'Saca el coche rojo', name: 'Atasco', sub: 'Saca tu coche rojo del parking', tag: 'Pensar', c: '#2ec4b6', mod: './park.js' },
   { id: 'c4', short: 'Máquina, móvil u online', name: '4 en raya', sub: 'Contra la máquina, en el móvil o online', tag: 'Divertirse', c: '#2a5bd7', mod: './c4.js' },
@@ -303,13 +316,43 @@ function showReport(r) {
   modal(`${DOC_SVG}<h2 style="text-align:center">${esc(r.title)}</h2><div class="verdict">${esc(r.verdict)}</div><p>${esc(r.text)}</p><div class="smile">${esc(r.smile)}</div><div class="chips">${r.chips.map(c => `<span>${esc(c)}</span>`).join('')}</div><div class="acts"><button class="btn" data-close>Gracias, doctor</button></div><p class="note">Guardado en «Mi diván».</p>`,
     () => { const b = $('#grep'); b.classList.remove('glow'); });
 }
+const ICOF = { park: 'icono-atasco.webp', c4: 'icono-4enraya.webp', oca: 'icono-oca.webp', parejas: 'icono-parejas.webp', stroop: 'icono-colores.webp', reflex: 'icono-reflejos.webp', sudoku: 'icono-sudoku.webp', pelotas: 'icono-pelotas.webp', solitario: 'icono-solitario.webp', parchis: 'icono-parchis.webp', tetris: 'icono-tetris.webp', candy: 'icono-candy.webp', ingenio: 'icono-ingenio.webp', crucigrama: 'icono-crucigrama.webp' };
+const gameIc = id => ICOF[id] ? `<img src="${IQI(ICOF[id])}" alt="">` : (ICONS[id] || '🎲');
+const RF = { game: '', month: '', day: '' }; // filtros de «Mi diván»
 async function showReports() {
   show('reports'); $('#rlist').innerHTML = '<div class="empty">Abriendo tu expediente…</div>';
   let a = []; try { a = await waitFor(store.reports(state.me.k), 'Abriendo tu diván…'); } catch {}
   if (!a.length) { $('#rlist').innerHTML = `<div class="empty">${DOC_SVG}<p>Aún no hay informes.<br>Juega una partida y pulsa la bombilla cuando se ilumine.</p></div>`; return; }
   const df = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  $('#rlist').innerHTML = a.map(r => { const g = GAMES.find(x => x.id === r.game) || GAMES[0];
-    return `<article class="rcard"><header><span class="ic" style="--c:${g.c}">${ICONS[g.id]}</span><div><h3>${esc(r.title)} · ${esc(r.verdict)}</h3><time>${esc(g.name)} · ${esc(df.format(new Date(r.at)))}</time></div></header><p>${esc(r.text)}</p><p class="smile">${esc(r.smile)}</p><div class="chips">${(r.chips || []).map(c => `<span>${esc(c)}</span>`).join('')}</div></article>`; }).join('');
+  const mf = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' });
+  const pad = n => String(n).padStart(2, '0'), dkey = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const months = [...new Set(a.map(r => dkey(r.at).slice(0, 7)))].sort().reverse();
+  const games = GAMES.filter(g => a.some(r => r.game === g.id));
+  if (RF.game && !games.some(g => g.id === RF.game)) RF.game = '';
+  if (RF.month && !months.includes(RF.month)) RF.month = '';
+  $('#rlist').innerHTML = `<div class="rfil"><div class="rfrow">
+      <label>🎮 Juego<select id="rfG"><option value="">Todos</option>${games.map(g => `<option value="${g.id}" ${RF.game === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>
+      <label>🗓️ Mes<select id="rfM"><option value="">Todos</option>${months.map(m => `<option value="${m}" ${RF.month === m ? 'selected' : ''}>${esc(mf.format(new Date(m + '-15T12:00')))}</option>`).join('')}</select></label>
+      <label>📅 Día<input type="date" id="rfD" value="${RF.day}"></label></div>
+      <div class="rfrow2"><span id="rfN"></span><button class="btn sm ghost" id="rfX">Quitar filtros</button><button class="btn sm ghost rdel" id="rfDel">🗑️ Borrarlo todo</button></div></div><div id="rcards"></div>`;
+  const draw = () => {
+    const L = a.filter(r => (!RF.game || r.game === RF.game) && (!RF.month || dkey(r.at).startsWith(RF.month)) && (!RF.day || dkey(r.at) === RF.day));
+    const on = RF.game || RF.month || RF.day;
+    $('#rfN').textContent = on ? `${L.length} de ${a.length} informe${a.length === 1 ? '' : 's'}` : `${a.length} informe${a.length === 1 ? '' : 's'}`;
+    $('#rfX').classList.toggle('hide', !on);
+    $('#rcards').innerHTML = L.length ? L.map(r => { const g = GAMES.find(x => x.id === r.game) || { id: r.game, name: r.game || 'Juego', c: '#888' };
+      return `<article class="rcard"><header><span class="ic" style="--c:${g.c}">${gameIc(g.id)}</span><div><h3>${esc(r.title)} · ${esc(r.verdict)}</h3><time>${esc(g.name)} · ${esc(df.format(new Date(r.at)))}</time></div></header><p>${esc(r.text)}</p><p class="smile">${esc(r.smile)}</p><div class="chips">${(r.chips || []).map(c => `<span>${esc(c)}</span>`).join('')}</div></article>`; }).join('')
+      : '<div class="empty"><p>No hay informes con estos filtros.</p></div>';
+  };
+  $('#rfG').onchange = e => { RF.game = e.target.value; draw(); };
+  $('#rfM').onchange = e => { RF.month = e.target.value; if (RF.month && RF.day && !RF.day.startsWith(RF.month)) { RF.day = ''; $('#rfD').value = ''; } draw(); };
+  $('#rfD').onchange = e => { RF.day = e.target.value; if (RF.day) { RF.month = ''; $('#rfM').value = ''; } draw(); };
+  $('#rfX').onclick = () => { RF.game = RF.month = RF.day = ''; $('#rfG').value = $('#rfM').value = $('#rfD').value = ''; draw(); };
+  $('#rfDel').onclick = () => {
+    const close = modal(`<div style="text-align:center"><div style="font-size:46px">🗑️</div><h2>¿Borrar todos los informes?</h2><p class="note">Se borrarán los <b>${a.length}</b> informes de «Mi diván» y empezarás de cero. <b>No se puede deshacer.</b><br>Tus partidas, niveles y récords no se tocan.</p><div class="acts"><button class="btn danger" id="rdY">Sí, borrarlo todo</button><button class="btn ghost" data-close>Cancelar</button></div></div>`);
+    $('#rdY').onclick = async () => { $('#rdY').disabled = true; $('#rdY').textContent = 'Borrando…'; try { await store.clearReports(state.me.k); } catch {} close(); RF.game = RF.month = RF.day = ''; const b = $('[data-go=reports] .badge'); if (b) b.remove(); toast('🗑️ Mi diván está vacío: ¡a empezar de nuevo!'); showReports(); };
+  };
+  draw();
 }
 function showConfig() {
   show('config'); $('#who').textContent = state.me.name + (state.me.admin ? ' · 👑 administradora' : '');

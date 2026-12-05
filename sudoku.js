@@ -6,6 +6,7 @@ const T = (x, y, t, c = '#3b2a1e', s = 15) => `<text x="${x}" y="${y}" font-size
 export const HELP = { title: 'Sudoku', steps: [
   { t: 'Del 1 al 9, sin repetir', d: 'Cada fila, cada columna y cada cuadro de 3×3 lleva los números del 1 al 9.', pic: 'icono-sudoku.webp' },
   { t: 'Toca y escribe', d: 'Toca una casilla vacía y luego un número. Si no va ahí, sale en rojo.', img: `<svg viewBox="0 0 220 130"><rect x="62" y="12" width="96" height="96" rx="8" fill="#fbf1df" stroke="#4a3426" stroke-width="3"/><path d="M94 12v96M126 12v96M62 44h96M62 76h96" stroke="#4a3426" stroke-width="1.6"/><rect x="95" y="45" width="30" height="30" fill="#9fcfe0"/>${T(110, 68, '7', '#064456', 24)}${T(78, 36, '2')}${T(142, 100, '8')}${'<path d="M146 124c-7-12-4-23 6-31l2 13 9-6c5 8 3 19-4 25z" fill="#f2c9a5" stroke="#4a3426" stroke-width="2.4" stroke-linejoin="round"/>'}</svg>` },
+  { t: 'O arrástralo 👆', d: 'También puedes coger un número de abajo, llevarlo hasta su casilla y soltarlo: encaja con un clic.', img: `<svg viewBox="0 0 220 130"><rect x="62" y="12" width="96" height="96" rx="8" fill="#fbf1df" stroke="#4a3426" stroke-width="3"/><path d="M94 12v96M126 12v96M62 44h96M62 76h96" stroke="#4a3426" stroke-width="1.6"/><rect x="95" y="45" width="30" height="30" fill="#bfe3b4" stroke="#2fa84f" stroke-width="3"/><rect x="150" y="80" width="34" height="34" rx="8" fill="#fbe8c6" stroke="#d9bf93" stroke-width="2"/>${T(167, 104, '5', '#3b2a1e', 20)}<path d="M150 88 Q 135 70 125 62" stroke="#4a3426" stroke-width="2" stroke-dasharray="4 4" fill="none"/></svg>` },
   { t: 'Notas ✏️', d: 'En Intermedio y Avanzado, activa Notas para apuntar en pequeño los números posibles.', img: `<svg viewBox="0 0 220 130"><rect x="68" y="14" width="84" height="84" rx="10" fill="#fbf1df" stroke="#4a3426" stroke-width="3"/>${T(84, 36, '1', '#7a6450', 16)}${T(136, 36, '3', '#7a6450', 16)}${T(84, 90, '7', '#7a6450', 16)}${T(136, 90, '9', '#7a6450', 16)}</svg>` },
 ] };
 
@@ -45,6 +46,11 @@ export function mount(root, api) {
   .sd .pad button{aspect-ratio:.85;border-radius:12px;background:#fbe8c6;border:2px solid #d9bf93;box-shadow:0 4px 0 #c9a774;font:800 22px var(--fh);color:#3b2a1e;position:relative}
   .sd .pad button:active{transform:translateY(3px);box-shadow:0 1px 0 #c9a774}
   .sd .pad button[disabled]{opacity:.3}
+  .sd .pad button{touch-action:none;cursor:grab}
+  .sd .pad button.lift{opacity:.45}
+  .sdGhost{position:fixed;z-index:999;pointer-events:none;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:14px;background:#fbe8c6;border:2px solid #d9bf93;box-shadow:0 10px 22px #6b4a2266;display:grid;place-items:center;font:800 30px var(--fh);color:#3b2a1e;transform:scale(1.08) rotate(-4deg)}
+  .sd .k.drop{background:#bfe3b4!important;outline:3px solid #2fa84f;outline-offset:-3px;z-index:1}
+  .sd .k.drop.no{background:#f3d2cb!important;outline-color:#d6453d}
   .sd .pad small{position:absolute;bottom:1px;right:4px;font-size:10px;color:#8a6c4d}
   .sd .tools{display:flex;gap:8px;width:min(460px,100%)}.sd .tools .btn{flex:1;font-size:14px;padding:6px 8px}
   .sd .tools .btn.on{background:var(--acc);color:var(--onacc)}
@@ -89,13 +95,13 @@ export function mount(root, api) {
       <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-n="${n}" ${cnt(n) >= 9 ? 'disabled' : ''}>${n}<small>${9 - cnt(n)}</small></button>`).join('')}</div>
       <div class="seg"><button class="btn ghost sm" data-menu>Menú</button></div>`;
   }
-  function put(n) {
+  function put(n, drag) {
     const i = G.sel; if (i < 0 || G.giv[i] || G.done) return;
     if (G.noteMode && LV[G.lv].notes) { if (G.val[i]) return; G.hist.push([i, G.val[i], G.notes[i].slice()]); const a = G.notes[i]; a.includes(n) ? a.splice(a.indexOf(n), 1) : a.push(n); G.noteUses++; api.sound('tap'); }
     else {
       if (G.val[i] === n) return; G.hist.push([i, G.val[i], G.notes[i].slice()]); G.val[i] = n; G.notes[i] = [];
       if (n !== G.sol[i]) { G.errs++; api.sound('bump'); }
-      else { api.sound('drop'); const r = i / 9 | 0, c = i % 9; for (let k = 0; k < 81; k++) { const rr = k / 9 | 0, cc = k % 9; if (rr === r || cc === c || ((rr / 3 | 0) === (r / 3 | 0) && (cc / 3 | 0) === (c / 3 | 0))) G.notes[k] = G.notes[k].filter(x => x !== n); } }
+      else { api.sound(drag ? 'click' : 'drop'); const r = i / 9 | 0, c = i % 9; for (let k = 0; k < 81; k++) { const rr = k / 9 | 0, cc = k % 9; if (rr === r || cc === c || ((rr / 3 | 0) === (r / 3 | 0) && (cc / 3 | 0) === (c / 3 | 0))) G.notes[k] = G.notes[k].filter(x => x !== n); } }
     }
     save(); render(); box.querySelector(`[data-i="${i}"]`)?.classList.add('pop');
     if (G.val.every((v, k) => v === G.sol[k])) win();
@@ -126,7 +132,31 @@ export function mount(root, api) {
       <div class="acts"><button class="btn" data-close>Cerrar</button></div></div>`);
     document.querySelectorAll('#sheet [data-hl]').forEach(b => b.onclick = () => histo(b.dataset.hl));
   }
+  /* arrastrar un número desde el teclado hasta la casilla: encaja con un clic */
+  let D = null, noClick = 0;
+  const cellAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest && el.closest('.sd .k'); };
+  const mark = k => { box.querySelectorAll('.k.drop').forEach(e => e.classList.remove('drop', 'no')); if (k) { k.classList.add('drop'); if (G.giv[+k.dataset.i]) k.classList.add('no'); } };
+  box.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.pad [data-n]'); if (!b || b.disabled || !G || G.done) return;
+    D = { n: +b.dataset.n, b, x: e.clientX, y: e.clientY, on: false, id: e.pointerId };
+  });
+  addEventListener('pointermove', e => {
+    if (!D || e.pointerId !== D.id) return;
+    if (!D.on) { if (Math.hypot(e.clientX - D.x, e.clientY - D.y) < 8) return; D.on = true; D.b.classList.add('lift'); D.g = document.createElement('div'); D.g.className = 'sdGhost'; D.g.textContent = D.n; document.body.appendChild(D.g); api.sound('pick'); }
+    e.preventDefault(); D.g.style.left = e.clientX + 'px'; D.g.style.top = (e.clientY - 34) + 'px';
+    mark(cellAt(e.clientX, e.clientY - 34));
+  }, { passive: false });
+  const endDrag = e => {
+    if (!D || (e && e.pointerId !== D.id)) return; const d = D; D = null;
+    if (!d.on) return; noClick = Date.now(); d.b.classList.remove('lift'); d.g.remove();
+    const k = e && e.type === 'pointerup' ? cellAt(e.clientX, e.clientY - 34) : null; mark(null);
+    if (!k || !G || G.done) return; const i = +k.dataset.i;
+    if (G.giv[i]) { api.sound('bump'); return; }
+    G.sel = i; put(d.n, true);
+  };
+  addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
   box.addEventListener('click', e => {
+    if (Date.now() - noClick < 350) return;
     const k = e.target.closest('.k'); if (k && G && !G.done) { G.sel = +k.dataset.i; api.sound('tap'); render(); return; }
     const n = e.target.closest('.pad [data-n]'); if (n) return put(+n.dataset.n);
     if (e.target.closest('[data-histo]')) return histo();
@@ -142,5 +172,5 @@ export function mount(root, api) {
   const onKey = e => { if (!G || G.done || !box.querySelector('.g')) return; if (/^[1-9]$/.test(e.key)) put(+e.key); else if (e.key === 'Backspace' || e.key === 'Delete') box.querySelector('[data-t=del]')?.click(); };
   addEventListener('keydown', onKey);
   menu();
-  return { busy: () => !!(G && !G.done && G.hist.length), unmount() { clearInterval(tick); if (G && !G.done) save(); removeEventListener('keydown', onKey); } };
+  return { busy: () => !!(G && !G.done && G.hist.length), unmount() { clearInterval(tick); if (G && !G.done) save(); removeEventListener('keydown', onKey); removeEventListener('pointerup', endDrag); removeEventListener('pointercancel', endDrag); D && D.g && D.g.remove(); } };
 }

@@ -218,7 +218,7 @@ const state = { me: null, custom: ls.get('iqme.custom', null) || { ...DEF_CUSTOM
 setSkin(state.skin);
 
 /* ---------- JUEGOS ---------- */
-const VERSION = 'V16'; // versión de la app: se ve en el inicio
+const VERSION = 'V17'; // versión de la app: se ve en el inicio
 const GAMES = [
   { id: 'park', short: 'Saca el coche rojo', name: 'Atasco', sub: 'Saca tu coche rojo del parking', tag: 'Pensar', c: '#2ec4b6', mod: './park.js' },
   { id: 'c4', short: 'Máquina, móvil u online', name: '4 en raya', sub: 'Contra la máquina, en el móvil o online', tag: 'Divertirse', c: '#2a5bd7', mod: './c4.js' },
@@ -407,6 +407,11 @@ const TIMEUP = [
   n => `Hoy ganas tú… a la pantalla. Cierra, respira y mira por la ventana: allí los pájaros van peinados.`,
 ];
 const timer = { get: () => ls.get('iqme.timer', null), set: v => ls.set('iqme.timer', v) };
+// el temporizador solo vale mientras la app está abierta y a la vista: si sales, cierras sesión o la mandas a segundo plano, se anula
+function timerCancel() { timer.set(null); if (typeof birdsStop === 'function') birdsStop(); try { tmrPaint(); } catch {} }
+timer.set(null); // al abrir la app no queda ningún temporizador de antes
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') timerCancel(); });
+addEventListener('pagehide', timerCancel);
 let birdRun = null;
 let pajOk = null; // los pájaros dibujados por Elisabeth se cargan solo cuando hacen falta
 const loadPajaros = () => pajOk = pajOk || new Promise(r => { if (window.IQIMG?.['pajaro1.webp']) return r(true); const s = document.createElement('script'); s.src = 'imagenes-pajaros.js'; s.onload = () => r(true); s.onerror = () => { pajOk = null; r(false); }; document.head.appendChild(s); });
@@ -417,7 +422,7 @@ function birdsFly() { // muchos pájaros estresados revoloteando sin parar y per
   const SV = fotos ? null : PELUCHE().map(v => `<img class="w far" src="${v.wing}" alt=""><img class="bd" src="${v.body}" alt=""><img class="w" src="${v.wing}" alt="">`);
   const COLS = ['#a06ab8', '#e22c80', '#1d8b93', '#e18c67', '#c781ae', '#40e1da', '#dcb891'];
   const N = Math.min(26, Math.max(12, Math.round(W() * H() / 13000)));
-  const spawn = (b, first) => { b.dir = Math.random() < .5 ? 1 : -1; b.z = .7 + Math.random() * .6; b.vx = (80 + Math.random() * 150) * b.z * b.dir;
+  const spawn = (b, first) => { b.dir = Math.random() < .5 ? 1 : -1; b.z = .6 + Math.random() * .4; b.vx = (80 + Math.random() * 150) * b.z * b.dir;
     b.x = first ? Math.random() * (W() - 80) : (b.dir > 0 ? -80 : W()); b.y0 = 10 + Math.random() * (H() - 100);
     b.f = 2 + Math.random() * 4; b.A = 15 + Math.random() * 60; b.ph = Math.random() * 6; b.spin = 0; b.el.style.zIndex = Math.round(b.z * 10); };
   for (let i = 0; i < N; i++) { const el = document.createElement('div'), b = { el };
@@ -435,8 +440,9 @@ function birdsFly() { // muchos pájaros estresados revoloteando sin parar y per
       const y = b.y0 + Math.sin(t * b.f + b.ph) * b.A + Math.sin(t * 23 + b.ph * 3) * 4;
       let rot = Math.sin(t * 14 + b.ph) * 14; if (b.spin) { b.spin += dt * 2; rot += (b.spin - 1) * 360; if (b.spin >= 2) b.spin = 0; }
       b.y = y; b.el.style.transform = `translate(${b.x.toFixed(1)}px,${y.toFixed(1)}px) scale(${(b.z * b.dir).toFixed(2)},${b.z.toFixed(2)}) rotate(${(rot * b.dir).toFixed(1)}deg)`;
-      if (plumas.length < 46 && Math.random() < dt * .9) { const p = document.createElement('div'), c = b.cols[Math.floor(Math.random() * b.cols.length)]; p.className = 'pluma'; p.innerHTML = PLUMA(c); L.appendChild(p);
-        plumas.push({ el: p, x: b.x + 35 + (Math.random() - .5) * 30, y: y + 40, vx: (Math.random() - .5) * 50, vy: 25 + Math.random() * 35, r: Math.random() * 360, vr: (Math.random() - .5) * 260, s: .7 + Math.random() * .8, life: 0 }); }
+      if (plumas.length < 90 && Math.random() < dt * 2.2) { const p = document.createElement('div'), c = b.cols[Math.floor(Math.random() * b.cols.length)]; p.className = 'pluma'; p.innerHTML = PLUMA(c); L.appendChild(p);
+        const bw = b.el.offsetWidth || 60, bh = b.el.offsetHeight || 60; // la pluma sale del cuerpo del pájaro
+        plumas.push({ el: p, x: b.x + bw / 2 - 6 + (Math.random() - .5) * bw * b.z * .5, y: y + bh / 2 - 13 + (Math.random() - .3) * bh * b.z * .4, vx: (Math.random() - .5) * 70 - b.vx * .15, vy: 15 + Math.random() * 40, r: Math.random() * 360, vr: (Math.random() - .5) * 300, s: .45 + Math.random() * .5, life: 0 }); }
     }
     for (let i = plumas.length - 1; i >= 0; i--) { const p = plumas[i]; p.life += dt; p.x += (p.vx + Math.sin(p.life * 3 + i) * 40) * dt; p.y += p.vy * dt; p.r += p.vr * dt * Math.cos(p.life * 2);
       p.el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) rotate(${p.r.toFixed(0)}deg) scale(${p.s.toFixed(2)})`; p.el.style.opacity = Math.max(0, 1 - p.life / 5).toFixed(2);
@@ -452,6 +458,7 @@ async function timesUp() {
   $('#modal').classList.add('hide'); await within(loadPajaros(), 2500, false); try { navigator.vibrate && navigator.vibrate([300, 120, 300, 120, 600]); } catch {} birdsFly();
   const msg = TIMEUP[Math.floor(Math.random() * TIMEUP.length)](esc(state.me?.name || ''));
   setTimeout(() => {
+    if (!document.getElementById('birds')) return; // se anuló mientras tanto
     const pic = window.IQIMG?.[ALARMA_IMG] ? `<img class="alarma" src="${IQI(ALARMA_IMG)}" alt="Pájaro estresado con su despertador">` : PIO;
     const P = document.createElement('div'); P.id = 'tup'; P.innerHTML = `<div class="tupc">${pic}<h2>⏰ ¡Tiempo!</h2><p>${msg}</p>${inGame ? '<p class="tnc">🚫 Esta partida no cuenta</p>' : ''}<button class="btn tstop" id="tStop">🛑 Parar${inGame ? ' y salir' : ''}</button><button class="tmore" id="tMore">Vale, 5 minutitos más 🙏</button></div>`;
     document.body.appendChild(P);
@@ -466,7 +473,7 @@ function tmrPaint() {
 }
 setInterval(() => { const t = timer.get(); if (t && state.me && Date.now() >= t.end && !document.getElementById('tup') && !document.getElementById('birds')) timesUp(); tmrPaint(); }, 1000);
 function timerModal() {
-  const t = timer.get(), opts = [[5, '5 min'], [10, '10 min'], [15, '15 min'], [20, '20 min'], [30, '30 min'], [45, '45 min'], [60, '1 hora'], [90, '1 h 30'], [120, '2 horas']];
+  const t = timer.get(), opts = [[1, '1 min'], [2, '2 min'], [3, '3 min'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [20, '20 min'], [30, '30 min'], [45, '45 min'], [60, '1 hora'], [90, '1 h 30'], [120, '2 horas']];
   const close = modal(`<div class="tmrm"><div style="text-align:center">${PIO.replace('class="pio ', 'class="pio sm ')}</div><h2>⏰ Temporizador</h2>
     <p class="note" style="text-align:left">Elige cuánto rato quieres jugar. El reloj va contando (lo verás pequeñito arriba, en cada juego). Cuando se acabe sonará una alarma, saldrán pájaros volando por la pantalla y la partida se parará.</p>
     ${t ? `<div class="tnow">⏳ Ahora mismo suena en <b id="tmLeft">${fmtLeft(t.end - Date.now())}</b></div>` : ''}
@@ -729,7 +736,7 @@ const MANUAL = [
   ['🏆', 'Ranking y medallas', ['Puntos: <b>10</b> por partida terminada, <b>25</b> por cada juego distinto, <b>5</b> por cada día que juegas y <b>10</b> por cada día de tu mejor racha seguida.', 'Medallas: 🐣 primera partida, 🎮 10 partidas, 🏅 50, 🏆 100, 🌈 5 juegos distintos, 🧭 todos los juegos, 🔥 3 días seguidos, ☄️ una semana, 🧠 Reto de ingenio, 🦉 de madrugada, 🐓 madrugador/a.', 'Toca a una persona para ver sus logros y <b>mandarle un mensaje</b>.']],
   ['💬', 'Mensajes', ['En <b>Configuración → Mensajes</b> están todas tus conversaciones. También desde el ranking, tocando a alguien.', 'Si la otra persona está conectada le llega al momento; si no, lo verá al entrar.', 'En <b>⋯</b> (arriba a la derecha del chat) puedes <b>copiar el chat</b>, <b>enviarlo por WhatsApp</b> o <b>borrar el historial</b> (solo para ti).', 'Los mensajes necesitan internet para llegar a la otra persona.']],
   ['⚙️', 'Configuración', ['<b>🎨 Temas</b>: cambia los colores de toda la app. Con «Mi tema» eliges tú cada color.', '<b>🔑 Mi PIN y palabra secreta</b>: salen con puntitos; el 👁️ los enseña. Puedes cambiar tu PIN.', '<b>🎮 Mis juegos</b>: esconde los que no quieras ver y activa «Cambiar el orden» para moverlos con los puntitos ⠿.', '<b>⏰ Temporizador</b>, <b>💬 Mensajes</b>, <b>🔊 Sonidos</b> (encender o apagar) y <b>Salir</b>.']],
-  ['⏰', 'El temporizador', ['Elige cuánto rato quieres jugar (5 minutos, 1 hora, lo que quieras).', 'Cuando se acaba suena una alarma, salen <b>pájaros estresados</b> revoloteando y la partida se para (no cuenta).', '<b>Parar</b>: descansas con el pájaro de la hamaca y vuelves al inicio con todo guardado. <b>5 minutitos más</b>: te da una prórroga.']],
+  ['⏰', 'El temporizador', ['Elige cuánto rato quieres jugar (1 minuto, 1 hora, lo que quieras).', 'Si sales de IQMe, cierras sesión o la dejas en segundo plano, el temporizador se quita solo.', 'Cuando se acaba suena una alarma, salen <b>pájaros estresados</b> revoloteando y la partida se para (no cuenta).', '<b>Parar</b>: descansas con el pájaro de la hamaca y vuelves al inicio con todo guardado. <b>5 minutitos más</b>: te da una prórroga.']],
   ['📶', 'Sin internet', ['Puedes seguir jugando: lo que juegues se guarda en el móvil y se sube solo cuando vuelve la conexión.', 'Sin internet no funcionan: jugar online con amigos, crear usuarios nuevos, los mensajes y la administración.']],
   ['📲', 'Tenerla como una app', ['En el iPhone o iPad: abre IQMe en Safari → botón <b>Compartir</b> → <b>Añadir a pantalla de inicio</b>.', 'En Android: menú ⋮ de Chrome → <b>Instalar aplicación</b>.', 'Si arriba no ves la última versión (V…), cierra la app y vuelve a abrirla.']],
 ];
@@ -1087,7 +1094,7 @@ $('#grep').onclick = () => state.report && showReport(state.report);
 $('#snd').onclick = () => { state.sound = !state.sound; ls.set('iqme.sound', state.sound); $('#snd').classList.toggle('on', state.sound); sound('tap'); };
 const DOS_DIAS = 2 * 24 * 3600 * 1000; // sin jugar 2 días seguidos: se cierra la sesión sola
 const active = () => ls.set('iqme.act', Date.now());
-function logout() { ls.set('iqme.last', null); state.me = null; $('#lpass').value = ''; $('#lpw2L').classList.add('hide'); $('#lpw2').value = ''; show('login'); }
+function logout() { timerCancel(); ls.set('iqme.last', null); state.me = null; $('#lpass').value = ''; $('#lpw2L').classList.add('hide'); $('#lpw2').value = ''; show('login'); }
 $('#logout').onclick = logout;
 $('#outB').onclick = () => { modal(`<div style="text-align:center"><div style="font-size:42px">👋</div><h2>¿Cerrar sesión?</h2><p class="note">Para volver a entrar necesitarás tu PIN${state.me?.admin ? ' y tu contraseña' : ''}.</p><div class="acts"><button class="btn" data-close id="outY">Sí, salir</button><button class="btn ghost" data-close>Cancelar</button></div></div>`); $('#outY').onclick = logout; };
 

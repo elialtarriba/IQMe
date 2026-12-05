@@ -216,7 +216,7 @@ const state = { me: null, custom: ls.get('iqme.custom', null) || { ...DEF_CUSTOM
 setSkin(state.skin);
 
 /* ---------- JUEGOS ---------- */
-const VERSION = 'V13'; // versión de la app: se ve en el inicio
+const VERSION = 'V14'; // versión de la app: se ve en el inicio
 const GAMES = [
   { id: 'park', short: 'Saca el coche rojo', name: 'Atasco', sub: 'Saca tu coche rojo del parking', tag: 'Pensar', c: '#2ec4b6', mod: './park.js' },
   { id: 'c4', short: 'Máquina, móvil u online', name: '4 en raya', sub: 'Contra la máquina, en el móvil o online', tag: 'Divertirse', c: '#2a5bd7', mod: './c4.js' },
@@ -265,8 +265,8 @@ async function goHome() {
   const grip = '<span class="grip" aria-label="Arrastrar para ordenar"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></svg></span>';
   const { hidden } = homePrefs(), re = !!ls.get('iqme.reorder', false);
   $('#glist').innerHTML = `<div class="sep">Juegos <small style="font-family:var(--fb);font-weight:700;font-size:12px">${re ? '· arrastra los puntitos ⠿ para ordenarlos' : '· escóndelos u ordénalos en Configuración'}</small>${re ? '<button class="btn sm reDone" id="reDone">✓ Listo</button>' : ''}</div><div id="gl" class="${re ? 'reorder' : ''}">` + games.filter(g => !hidden.includes(g.id)).map(g => `<button class="k3 row" data-g="${g.id}"><img src="${img[g.id]}" alt=""><span class="tx"><b>${g.name}</b><span>${g.short}</span><em>${g.tag}</em></span>${re ? grip : '<span class="go">›</span>'}</button>`).join('') + '</div>' +
-    (state.me.admin ? `<div class="sep">Administradora</div><button class="k3 wide gold" data-go="admin"><span class="ic">👑</span><span><b>Administración</b><span>Jugadores, PIN y accesos</span></span></button>` : '');
-  $('#hrepI').innerHTML = ICONS.rep; $('#hcfgI').innerHTML = ICONS.cfg; $('#hrepB').textContent = n || ''; $('#hrepB').classList.toggle('hide', !n);
+    (state.me.admin ? `<div class="sep">Administradora</div><button class="k3 wide gold" data-go="admin"><span class="ic adm">${window.IQIMG?.['icono-admin.webp'] ? `<img src="${IQI('icono-admin.webp')}" alt="">` : '👑'}</span><span><b>Administración</b><span>Jugadores, PIN y accesos</span></span></button>` : '');
+  $('#hrepI').innerHTML = window.IQIMG?.['icono-psicologo.webp'] ? `<img src="${IQI('icono-psicologo.webp')}" alt="">` : ICONS.rep; $('#hcfgI').innerHTML = window.IQIMG?.['icono-config.webp'] ? `<img src="${IQI('icono-config.webp')}" alt="">` : ICONS.cfg; $('#hrepB').textContent = n || ''; $('#hrepB').classList.toggle('hide', !n);
   setTimeout(updMsgBadge, 1500);
   if ($('#reDone')) $('#reDone').onclick = () => { ls.set('iqme.reorder', false); sound('star'); toast('✓ Orden guardado'); goHome(); };
   sortable($('#gl'));

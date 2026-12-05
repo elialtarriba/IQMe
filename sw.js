@@ -1,5 +1,5 @@
 // IQMe · funciona sin conexión: guarda una copia de la app en el móvil
-const V = 'iqme-v27';
+const V = 'iqme-v28';
 const FILES = ['./', 'app.js','apple.png','c4.js','firebase-config.js','icon.webp','icons.js','imagenes-inicio.js','imagenes-oca.js','imagenes-parchis.js','imagenes-park.js','imagenes-parejas.js','imagenes-pelotas.js','imagenes-solitario.js','imagenes-tetris.js','imagenes-candy.js','imagenes-pajaros.js','tetris.js','candy.js','ingenio.js','ingenio-banco.js','ingenio-puntuacion.js','crucigrama.js','crucigrama-palabras.js','index.html','oca.js','parchis.js','parejas.js','park.js','pelotas.js','psy.js','reflex.js','solitario.js','stroop.js','sudoku.js', 'manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => Promise.all(FILES.map(f => c.add(f).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

@@ -213,6 +213,50 @@ function parchis(r, name) {
   return { title: 'Parchís', verdict, text, smile, chips };
 }
 
+function puzle(r, name) {
+  const chips = [`${r.level} · ${r.n}×${r.n}`, `Tiempo: ${mmss(r.secs)}`, `${r.moves} movimientos`]; if (r.opponent) chips.push(`Contra ${r.opponent}`);
+  const per = r.moves / (r.n * r.n); let verdict, text, smile;
+  if (r.mode !== 'solo') {
+    if (r.outcome === 'win') {
+      verdict = pick(['Más rápida que su sombra', 'Vista de águila', 'Cabeza fría con prisa']);
+      text = `${name}, has terminado el puzle antes que ${r.opponent} en ${mmss(r.secs)}. Con alguien al lado moviendo piezas, lo fácil es ponerse nerviosa; tú has seguido un orden. Eso es atención sostenida y planificación bajo presión. Lo que no gusta oír: cuando ganas así, te cuesta no recordárselo al otro durante un buen rato.`;
+      smile = pick(['Lo bueno: ganar con elegancia también se entrena. Tú ya vas por buen camino. 🏆', 'Lo bueno: tu cerebro ha montado la foto antes que el de tu rival. Medalla de oro en recomponer. 🧩']);
+    } else {
+      verdict = pick(['Te han pisado los talones', 'Faltaba un empujoncito']);
+      text = `Esta vez ${r.opponent} ha sido más rápido. Llevabas ${r.moves} movimientos. En el puzle deslizante, ir colocando primero la fila de arriba y luego la columna de la izquierda ahorra mucho lío. Lo que no gusta oír: mirar el puzle del rival te roba segundos.`;
+      smile = pick(['Lo bueno: perder un puzle no deshace lo que has aprendido moviendo piezas. 💪', 'Lo bueno: la revancha está a un botón. 😄']);
+    }
+  } else if (per < 8) {
+    verdict = pick(['Mente ordenada', 'Planificación de libro', 'Ojo de restauradora']);
+    text = `${name}, has resuelto el puzle ${r.level.toLowerCase()} en ${mmss(r.secs)} con ${r.moves} movimientos. Mueves con intención, no a ver qué pasa: eso es razonamiento espacial y memoria de trabajo bien coordinados. ${r.record ? `Y además es tu récord${r.prev ? ` (antes ${mmss(r.prev)})` : ''}. ` : ''}Lo que no gusta oír: tanto orden a veces te hace ir más lenta de lo que podrías.`;
+    smile = pick(['Lo bueno: recomponer una imagen pieza a pieza es gimnasia pura para la visión espacial. 🧩✨', 'Lo bueno: hoy tu cabeza ha hecho de restauradora de museo. 🖼️']);
+  } else {
+    verdict = pick(['Paciencia de santa', 'Muchas vueltas, pero llegaste']);
+    text = `Has terminado el puzle ${r.level.toLowerCase()} en ${mmss(r.secs)} y ${r.moves} movimientos. Has dado bastantes vueltas, que es normal: el puzle deslizante engaña porque mover una pieza descoloca otras. ${r.record ? 'Aun así, ¡es tu récord! ' : ''}Lo que no gusta oír: si colocas primero la fila de arriba y no la vuelves a tocar, te ahorras la mitad de los movimientos.`;
+    smile = pick(['Lo bueno: no rendirse cuando las piezas no colaboran es una habilidad de vida. 💪', 'Lo bueno: la próxima vez la foto te saldrá antes. El cerebro aprende moviendo. 🧠']);
+  }
+  return { title: 'Puzle · ' + r.level, verdict, text, smile, chips };
+}
+
+function marcianos(r, name) {
+  const chips = [`Meta ${r.target}`, `${r.score} puntos`, `Oleada ${r.wave}`, `Puntería ${r.acc}%`, `Tiempo: ${mmss(r.secs)}`]; if (r.opponent) chips.push(`${r.opponent}: ${r.score2}`);
+  let verdict, text, smile;
+  if (r.mode === 'duo') {
+    if (r.outcome === 'win') { verdict = pick(['Pistolera galáctica', 'Defensora de la Tierra']); text = `${name}, has ganado a ${r.opponent} por ${r.score} a ${r.score2}. Disparar, esquivar y vigilar el marcador del otro a la vez pide atención dividida, y hoy la tenías afinada. Lo que no gusta oír: a veces disparas por disparar y te quedas sin balas en el momento clave.`; smile = pick(['Lo bueno: los marcianos ya han puesto tu foto en su lista de más buscadas. 👾', 'Lo bueno: reflejos y risas a la vez: la mejor combinación. 😄']); }
+    else if (r.outcome === 'draw') { verdict = 'Empate interplanetario'; text = `${r.score} a ${r.score2}: empate. Los dos habéis defendido la Tierra igual de bien.`; smile = 'Lo bueno: con un empate no se enfada nadie. 🤝'; }
+    else { verdict = pick(['Te ha faltado munición', 'Hoy ganaban los marcianos']); text = `Esta vez ${r.opponent} ha ganado por ${r.score2} a ${r.score}. ${r.acc < 30 ? 'Has disparado mucho y acertado poco: mejor esperar a tener el marciano encima. ' : ''}Lo que no gusta oír: mirar la nave del otro te despista de la tuya.`; smile = pick(['Lo bueno: la revancha está a un botón y los marcianos no tienen prisa. 💪', 'Lo bueno: perder a los marcianitos es de lo más sano que hay. 😄']); }
+  } else if (r.outcome === 'win') {
+    verdict = pick(['Salvadora de la Tierra', 'Reflejos de recreativa']);
+    text = `${name}, has llegado a ${r.target} puntos en ${mmss(r.secs)} con un ${r.acc}% de puntería. Mover la nave, esquivar y elegir cuándo disparar es coordinación ojo-mano y atención a la vez. ${r.record ? `¡Y es tu récord${r.prev ? ` (antes ${r.prev})` : ''}! ` : ''}Lo que no gusta oír: cuando vas ganando te confías y te comes balas tontas.`;
+    smile = pick(['Lo bueno: la Tierra te debe una. Y IQMe también. 🌍', 'Lo bueno: este tipo de juegos entrena la velocidad de reacción. Hoy, sobresaliente. ⚡']);
+  } else {
+    verdict = r.why === 'invasion' ? pick(['Los marcianos han aterrizado', 'Demasiados a la vez']) : pick(['Sin vidas, pero con ganas', 'Valiente, pero expuesta']);
+    text = `Has hecho ${r.score} puntos de ${r.target} y has llegado a la oleada ${r.wave}. ${r.why === 'invasion' ? 'Los marcianos han bajado hasta abajo: conviene limpiar primero las columnas de los lados para que tarden más en bajar.' : 'Te han dado demasiadas veces: los escudos verdes están para esconderse detrás.'} Lo que no gusta oír: disparar sin parar no siempre es la mejor estrategia.`;
+    smile = pick(['Lo bueno: perder en los marcianitos es una tradición desde los años 80. Estás en buena compañía. 👾', 'Lo bueno: cada partida tus reflejos van un poquito más finos. 💪']);
+  }
+  return { title: 'Marcianitos', verdict, text, smile, chips };
+}
+
 function tetris(r, name) {
   const chips = [r.level, `Aguantas ${mmss(r.secs)}`, `${r.lines} filas`, `${r.score} puntos`]; if (r.tetris) chips.push(`${r.tetris} de cuatro filas`);
   const rate = r.pieces ? r.lines / r.pieces : 0; let verdict, text, smile;
@@ -303,6 +347,8 @@ const MET = {
   tetris: [{ f: r => r.lines, low: 0, n: 'líneas' }, { f: r => r.score, low: 0, n: 'puntos' }],
   candy: [{ f: r => r.pts, low: 0, n: 'puntos', same: (a, b) => a.level === b.level }],
   crucigrama: [{ f: r => r.secs, low: 1, t: 1, same: (a, b) => a.level === b.level }, { f: r => r.errs, low: 1, n: 'fallos', same: (a, b) => a.level === b.level }],
+  puzle: [{ f: r => r.secs, low: 1, t: 1, same: (a, b) => a.lv === b.lv && a.mode === 'solo' && b.mode === 'solo' }, { f: r => r.moves, low: 1, n: 'movimientos', same: (a, b) => a.lv === b.lv && a.mode === 'solo' && b.mode === 'solo' }],
+  marcianos: [{ f: r => r.score, low: 0, n: 'puntos', same: (a, b) => a.mode === b.mode }, { f: r => r.acc, low: 0, pc: 1, lbl: 'Puntería', same: (a, b) => a.mode === b.mode }],
 };
 const tt = s => { s = Math.round(s); const m = Math.floor(s / 60); return m ? `${m} min ${s % 60} s` : `${s} s`; };
 const CMP = {
@@ -354,9 +400,11 @@ const GS = {
   tetris: ['Lo bueno: el Tetris entrena la visión espacial. La próxima maleta la haces en un minuto. 🧳', 'Lo bueno: las piezas caen y tú no pierdes la calma. Eso es de nota. 🧱', 'Lo bueno: hacer líneas es lo más parecido a vaciar la bandeja de entrada. Satisfacción pura. ✅'],
   candy: ['Lo bueno: tanto caramelo y cero calorías. Esto sí que es un buen plan. 🍬', 'Lo bueno: ver combinaciones rápido es atención visual de primera. 👀', 'Lo bueno: tu dentista estaría orgulloso: dulces solo en pantalla. 🦷'],
   crucigrama: ['Lo bueno: cada palabra encontrada es un cajón de la memoria bien engrasado. 📚', 'Lo bueno: tu diccionario interior está más actualizado que el de la RAE. ✏️', 'Lo bueno: los crucigramas son el café de las neuronas. ☕'],
+  puzle: ['Lo bueno: el puzle deslizante es de los juegos más antiguos de ingenio: ya volvía locos a los abuelos en 1880. 🧩', 'Lo bueno: cada pieza en su sitio es un pequeño subidón de satisfacción. ✅'],
+  marcianos: ['Lo bueno: los marcianitos son el gimnasio de los reflejos desde 1978. 👾', 'Lo bueno: hoy has defendido el planeta sin salir del sofá. 🌍'],
   ingenio: ['Lo bueno: buscar la pieza que falta es justo lo que hacemos cada día con los problemas. 🧩', 'Lo bueno: tu cabeza ha hecho flexiones de lógica. 💪'],
 };
-const RES = { c4: r => r.outcome, oca: r => r.outcome, parejas: r => r.outcome, parchis: r => r.outcome, solitario: r => (r.won ? 'win' : 'lose') };
+const RES = { puzle: r => r.mode === 'solo' ? null : r.outcome, marcianos: r => r.outcome, c4: r => r.outcome, oca: r => r.outcome, parejas: r => r.outcome, parchis: r => r.outcome, solitario: r => (r.won ? 'win' : 'lose') };
 
 // guarda la partida para la próxima comparación y calcula el contexto
 function contexto(r, me) {
@@ -399,7 +447,7 @@ function spice(r, ctx) {
 
 export function makeReport(r, name, me) {
   const ctx = contexto(r, me);
-  const rep = ({ park, c4, stroop, reflex, oca, parejas, sudoku, pelotas, solitario, parchis, tetris, candy, ingenio, crucigrama })[r.game](r, name);
+  const rep = ({ puzle, marcianos, park, c4, stroop, reflex, oca, parejas, sudoku, pelotas, solitario, parchis, tetris, candy, ingenio, crucigrama })[r.game](r, name);
   if (r.game === 'ingenio' && r.modo === 'evaluacion') return rep;
   const extra = spice(r, ctx).join(' ');
   if (extra) { const i = rep.text.search(/Lo (que no (te va a )?gust[ao]|incómodo)/); rep.text = i > 0 ? rep.text.slice(0, i) + extra + ' ' + rep.text.slice(i) : rep.text + ' ' + extra; }

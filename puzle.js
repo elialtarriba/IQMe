@@ -1,5 +1,29 @@
 // IQMe · PUZLE DESLIZANTE: sola contra el reloj, a dos en el mismo móvil u online con código
-const FOTOS = [{ f: 'puzle-banera.webp', t: 'La bañera', r: 4 / 3 }, { f: 'puzle-amigos.webp', t: 'La valla', r: 4 / 3 }, { f: 'puzle-prado.webp', t: 'El prado', r: 4 / 5 }];
+const FOTOS = [
+  { f: 'puzle-banera.webp', t: 'La bañera', r: 1.3333 },
+  { f: 'puzle-amigos.webp', t: 'La valla', r: 1.3333 },
+  { f: 'puzle-prado.webp', t: 'El prado', r: 0.8003 },
+  { f: 'puzle-puente.webp', t: 'El puente', r: 1.3333 },
+  { f: 'puzle-nieve.webp', t: 'El muñeco de nieve', r: 1.3333 },
+  { f: 'puzle-picnic.webp', t: 'El picnic', r: 1.3333 },
+  { f: 'puzle-leon.webp', t: 'El león', r: 1.3333 },
+  { f: 'puzle-lavanda.webp', t: 'La lavanda', r: 1.5 },
+  { f: 'puzle-schnauzer.webp', t: 'El schnauzer', r: 1.3333 },
+  { f: 'puzle-costa.webp', t: 'La costa', r: 1.3333 },
+  { f: 'puzle-buho.webp', t: 'El búho', r: 1.3333 },
+  { f: 'puzle-cabrita.webp', t: 'La cabrita', r: 1.5 },
+  { f: 'puzle-pinguino.webp', t: 'El pingüino', r: 1.3333 },
+  { f: 'puzle-mariposa.webp', t: 'La mariposa', r: 1.3333 },
+  { f: 'puzle-lago.webp', t: 'El lago', r: 1.3333 },
+  { f: 'puzle-gato.webp', t: 'El gato', r: 1.3333 },
+  { f: 'puzle-buho2.webp', t: 'La hoja', r: 1.3333 },
+  { f: 'puzle-cachorro.webp', t: 'El cachorro', r: 0.9139 },
+  { f: 'puzle-cervatillo.webp', t: 'El cervatillo', r: 0.9139 },
+  { f: 'puzle-jirafa.webp', t: 'La jirafa', r: 0.6667 },
+  { f: 'puzle-lobo.webp', t: 'El lobo', r: 0.9139 },
+  { f: 'puzle-pueblo.webp', t: 'El pueblo', r: 1.5 },
+  { f: 'puzle-montana.webp', t: 'La montaña', r: 1.5 },
+]; // todas las fotos van dentro de imagenes-puzle.js
 const LV = { facil: { t: 'Fácil', n: 3, mix: 90 }, medio: { t: 'Intermedio', n: 4, mix: 260 }, dificil: { t: 'Difícil', n: 5, mix: 600 } };
 const URL_IQME = 'https://elialtarriba.github.io/IQMe/';
 const mmss = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -31,7 +55,7 @@ function slide(b, n, idx) { // mueve la pieza de idx (y las que haya en medio) h
   while (p !== idx) { a[p] = a[p + step]; p += step; k++; } a[idx] = H; return { b: a, k };
 }
 const URLS = {}; // las fotos se convierten una vez en enlace interno (más ligero que repetir la imagen en cada pieza)
-async function urlOf(f) { if (URLS[f]) return URLS[f]; try { const bl = await (await fetch(IQI(f))).blob(); return URLS[f] = URL.createObjectURL(bl); } catch { return URLS[f] = IQI(f); } }
+async function urlOf(f) { if (URLS[f]) return URLS[f]; try { const res = await fetch(IQI(f)); if (!res.ok) throw 0; return URLS[f] = URL.createObjectURL(await res.blob()); } catch { return IQI(f); } }
 
 /* ---------- un tablero ---------- */
 function makeBoard(n, src, w, h, opt = {}) {
@@ -78,8 +102,8 @@ export function mount(root, api) {
   .pz .seg{display:flex;gap:8px;flex-wrap:wrap}.pz .seg .btn{flex:1}
   .pz .seg .btn[data-lv]{flex-direction:column;gap:0;line-height:1.15}.pz .seg .btn small{font-size:12px;opacity:.8}
   .pz .seg .btn.on{background:var(--acc);color:var(--onacc);box-shadow:0 4px 0 #0003}.pz .seg .btn:not(.on){background:var(--bg2);color:var(--ink)}
-  .pz .fotos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  .pz .fotos button{aspect-ratio:1;border-radius:14px;border:3px solid transparent;padding:0;overflow:hidden;background:var(--bg2) center/cover no-repeat;box-shadow:0 3px 0 #0002;position:relative;font-size:26px}
+  .pz .fotos{display:flex;flex-wrap:wrap;gap:8px;max-height:46vh;overflow-y:auto;padding:3px;align-content:flex-start}
+  .pz .fotos button{flex:none;width:calc((100% - 24px) / 4);aspect-ratio:1;border-radius:14px;border:3px solid transparent;padding:0;overflow:hidden;background:var(--bg2) center/cover no-repeat;box-shadow:0 3px 0 #0002;position:relative;font-size:26px}
   .pz .fotos button.on{border-color:var(--acc);transform:translateY(-2px);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 35%,transparent)}
   .pz .fotos button span{position:absolute;left:0;right:0;bottom:0;background:#0008;color:#fff;font:800 11px var(--fb);padding:2px 0}
   .pz .recs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pz .recs div{background:var(--bg2);border-radius:14px;padding:8px 4px;text-align:center}.pz .recs b{display:block;font:800 20px var(--fh);color:var(--acc)}.pz .recs small{font-weight:800;color:var(--soft);font-size:12px}
@@ -126,16 +150,16 @@ export function mount(root, api) {
   const box = root.querySelector('#pz'), esc = api.esc, cloud = api.store.cloud;
   let prog = { best: {}, n: {} }, sel = { lv: 'facil', foto: 'azar' }, G = null, tick = null, unsubs = [], boards = [], onR = null;
   (async () => { const p = await api.getProg('puzle'); if (p) prog = Object.assign({ best: {}, n: {} }, p); if (p?.sel) sel = Object.assign(sel, p.sel); if (box.querySelector('.menu')) menu(); })();
-  FOTOS.forEach(x => urlOf(x.f));
+  Promise.all(FOTOS.map(x => urlOf(x.f))).then(() => { if (box.querySelector('.menu')) menu(); }); // miniaturas ligeras
   const WA = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>`;
 
   function cleanup() { clearInterval(tick); tick = null; unsubs.forEach(u => { try { u(); } catch {} }); unsubs = []; boards.forEach(b => b.off && b.off()); boards = []; if (onR) { removeEventListener('resize', onR); onR = null; } box.classList.remove('duo'); }
   function menu() {
     cleanup(); G = null; api.clearReport();
-    const fb = x => `style="background-image:url('${URLS[x.f] || IQI(x.f)}')"`;
+    const fb = x => URLS[x.f] ? `style="background-image:url('${URLS[x.f]}')"` : '';
     box.innerHTML = `<div class="menu">
       <div class="opt"><h3>🧩 Elige el puzle</h3><div class="seg">${Object.entries(LV).map(([k, v]) => `<button class="btn sm ${sel.lv === k ? 'on' : ''}" data-lv="${k}">${v.t}<br><small>${v.n}×${v.n}</small></button>`).join('')}</div>
-        <div class="fotos">${FOTOS.map(x => `<button class="${sel.foto === x.f ? 'on' : ''}" data-f="${x.f}" ${fb(x)}><span>${x.t}</span></button>`).join('')}<button class="${sel.foto === 'azar' ? 'on' : ''}" data-f="azar">🎲<span>Al azar</span></button></div></div>
+        <div class="fotos"><button class="${sel.foto === 'azar' ? 'on' : ''}" data-f="azar">🎲<span>Al azar</span></button>${FOTOS.map(x => `<button class="${sel.foto === x.f ? 'on' : ''}" data-f="${x.f}" ${fb(x)}><span>${x.t}</span></button>`).join('')}</div><p class="note" style="text-align:left;margin:0">${FOTOS.length} fotos para elegir.</p></div>
       <div class="opt"><h3>⏱ Yo sola, contra el reloj</h3><p>El reloj empieza con tu primer movimiento. Al terminar puedes enviar tu tiempo por WhatsApp.</p><button class="btn" data-m="solo">Jugar</button></div>
       <div class="opt"><h3>👯 Dos en este móvil</h3><p>Cada uno su puzle, uno enfrente del otro. ¡El primero que lo termine gana!</p><button class="btn ghost" data-m="duo">Jugar a dos</button></div>
       <div class="opt"><h3>🌍 Online con un amigo</h3><p>${cloud ? 'Cada uno en su móvil: ves el puzle de tu rival moviéndose en directo.' : '📶 Para jugar online hace falta internet.'}</p><div class="seg"><button class="btn sm" data-m="new" ${cloud ? '' : 'disabled'}>Crear partida</button><button class="btn sm ghost" data-m="join" ${cloud ? '' : 'disabled'}>Unirme con código</button></div></div>

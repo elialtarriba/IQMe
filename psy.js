@@ -257,6 +257,22 @@ function marcianos(r, name) {
   return { title: 'Marcianitos', verdict, text, smile, chips };
 }
 
+function sopa(r, name) {
+  const chips = [`${r.tema} · ${r.level}`, `${r.found} de ${r.words} palabras`, `Tiempo: ${mmss(r.secs)}`]; if (r.hints) chips.push(`${r.hints} pista${r.hints > 1 ? 's' : ''}`); if (r.mys) chips.push('Modo misterio'); if (r.players > 1) chips.push(`${r.players} jugadores`);
+  let verdict, text, smile;
+  if (r.mode === 'online' && r.outcome === 'lose') {
+    verdict = pick(['Te faltó un sprint', 'Muy cerca de la meta']);
+    text = `Esta vez ${r.winner} ha terminado antes. Tú llevabas ${r.found} de ${r.words} palabras. Buscar palabras con alguien al lado mete prisa, y con prisa los ojos saltan sin orden. Lo que no gusta oír: recorrer la sopa fila a fila es más lento al principio, pero se te escapan menos palabras.`;
+    smile = pick(['Lo bueno: cada palabra encontrada es un cajón de la memoria bien engrasado. 📚', 'Lo bueno: la revancha está a un botón. 💪']);
+  } else {
+    const rapida = r.secs / r.words < (r.lv === 'facil' ? 12 : r.lv === 'medio' ? 18 : 25);
+    verdict = rapida ? pick(['Ojo de lince', 'Escáner humano', 'Vista de águila']) : pick(['Paciencia de detective', 'Sin prisa pero sin pausa']);
+    text = `${name}, ${r.mode === 'online' ? 'has ganado la partida: ' : ''}has encontrado las ${r.words} palabras de ${r.tema.toLowerCase()} en ${mmss(r.secs)}${r.hints ? ` con ${r.hints} pista${r.hints > 1 ? 's' : ''}` : ' sin pedir ninguna pista'}. Las sopas de letras entrenan la atención visual y la búsqueda ordenada: reconocer una palabra entre letras al azar es más difícil de lo que parece. ${r.mys ? 'Y en modo misterio, sin ver la lista: eso es memoria y vocabulario a la vez. ' : ''}${r.record ? '¡Es tu récord! ' : ''}Lo que no gusta oír: ${rapida ? 'cuando vas tan rápido, las palabras en diagonal y al revés son las que más se te resisten.' : 'te cuesta arrancar: buscar primero las letras raras (Z, X, J, Ñ) ayuda mucho.'}`;
+    smile = pick(['Lo bueno: tu buscador interior funciona mejor que el del móvil. 🔍', 'Lo bueno: las sopas de letras son gimnasia suave para el cerebro. Hoy, sesión completa. 🧠']);
+  }
+  return { title: 'Sopa de letras · ' + r.tema, verdict, text, smile, chips };
+}
+
 function tetris(r, name) {
   const chips = [r.level, `Aguantas ${mmss(r.secs)}`, `${r.lines} filas`, `${r.score} puntos`]; if (r.tetris) chips.push(`${r.tetris} de cuatro filas`);
   const rate = r.pieces ? r.lines / r.pieces : 0; let verdict, text, smile;
@@ -348,6 +364,7 @@ const MET = {
   candy: [{ f: r => r.pts, low: 0, n: 'puntos', same: (a, b) => a.level === b.level }],
   crucigrama: [{ f: r => r.secs, low: 1, t: 1, same: (a, b) => a.level === b.level }, { f: r => r.errs, low: 1, n: 'fallos', same: (a, b) => a.level === b.level }],
   puzle: [{ f: r => r.secs, low: 1, t: 1, same: (a, b) => a.lv === b.lv && a.mode === 'solo' && b.mode === 'solo' }, { f: r => r.moves, low: 1, n: 'movimientos', same: (a, b) => a.lv === b.lv && a.mode === 'solo' && b.mode === 'solo' }],
+  sopa: [{ f: r => r.secs, low: 1, t: 1, same: (a, b) => a.lv === b.lv && a.mode === 'solo' && b.mode === 'solo' }],
   marcianos: [{ f: r => r.score, low: 0, n: 'puntos', same: (a, b) => a.mode === b.mode }, { f: r => r.acc, low: 0, pc: 1, lbl: 'Puntería', same: (a, b) => a.mode === b.mode }],
 };
 const tt = s => { s = Math.round(s); const m = Math.floor(s / 60); return m ? `${m} min ${s % 60} s` : `${s} s`; };
@@ -404,7 +421,7 @@ const GS = {
   marcianos: ['Lo bueno: los marcianitos son el gimnasio de los reflejos desde 1978. 👾', 'Lo bueno: hoy has defendido el planeta sin salir del sofá. 🌍'],
   ingenio: ['Lo bueno: buscar la pieza que falta es justo lo que hacemos cada día con los problemas. 🧩', 'Lo bueno: tu cabeza ha hecho flexiones de lógica. 💪'],
 };
-const RES = { puzle: r => r.mode === 'solo' ? null : r.outcome, marcianos: r => r.outcome, c4: r => r.outcome, oca: r => r.outcome, parejas: r => r.outcome, parchis: r => r.outcome, solitario: r => (r.won ? 'win' : 'lose') };
+const RES = { sopa: r => r.mode === 'solo' ? null : r.outcome, puzle: r => r.mode === 'solo' ? null : r.outcome, marcianos: r => r.outcome, c4: r => r.outcome, oca: r => r.outcome, parejas: r => r.outcome, parchis: r => r.outcome, solitario: r => (r.won ? 'win' : 'lose') };
 
 // guarda la partida para la próxima comparación y calcula el contexto
 function contexto(r, me) {
@@ -447,7 +464,7 @@ function spice(r, ctx) {
 
 export function makeReport(r, name, me) {
   const ctx = contexto(r, me);
-  const rep = ({ puzle, marcianos, park, c4, stroop, reflex, oca, parejas, sudoku, pelotas, solitario, parchis, tetris, candy, ingenio, crucigrama })[r.game](r, name);
+  const rep = ({ sopa, puzle, marcianos, park, c4, stroop, reflex, oca, parejas, sudoku, pelotas, solitario, parchis, tetris, candy, ingenio, crucigrama })[r.game](r, name);
   if (r.game === 'ingenio' && r.modo === 'evaluacion') return rep;
   const extra = spice(r, ctx).join(' ');
   if (extra) { const i = rep.text.search(/Lo (que no (te va a )?gust[ao]|incómodo)/); rep.text = i > 0 ? rep.text.slice(0, i) + extra + ' ' + rep.text.slice(i) : rep.text + ' ' + extra; }

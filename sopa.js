@@ -197,7 +197,7 @@ export function mount(root, api) {
         ${rec ? `<div class="rec">🏆 ${prev ? `¡Nuevo récord! Antes: ${mmss(prev)}` : '¡Tu primer récord en este nivel!'}</div>` : `<p class="note" style="margin:4px 0">Tu récord en ${LV[G.lv].t}: <b>${mmss(prev)}</b></p>`}
         <div class="st"><div><b>${G.words.length}</b><small>palabras</small></div><div><b>${G.hints}</b><small>pistas</small></div><div><b>${prog.n}ª</b><small>sopa</small></div></div>
         <div class="acts"><a class="share" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${WA}Enviar por WhatsApp</a></div>
-        <div class="acts"><button class="btn" data-close data-re>Otra sopa</button><button class="btn ghost" data-close data-mn>Menú</button></div>
+        <div class="acts"><button class="btn" data-close data-re>Otra sopa</button></div>
         <p class="note">💡 La bombilla de arriba brilla: tu informe del psicólogo te espera.</p></div>`);
       hookEnd();
     }, 1500);
@@ -207,15 +207,16 @@ export function mount(root, api) {
     const txt = `🏆 ¡He ganado la sopa de letras de ${temaDe(G.tema).t} en IQMe en ${mmss(G.secs)}! ${URL_IQME}`;
     api.modal(`<div class="spw"><div class="trofeo">🏆</div><div class="ribbon">¡Has ganado!</div><p>🎉 ¡Felicidades, <b>${esc(api.me.name)}</b>! Has encontrado todas las palabras antes que nadie.</p><div class="big">${mmss(G.secs)}</div><div class="rank">${rank()}</div>
       <div class="acts"><a class="share" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${WA}Presumir por WhatsApp</a></div>
-      <div class="acts"><button class="btn" data-close data-re>🔁 Revancha</button><button class="btn ghost" data-close data-mn>Menú</button></div><p class="note">💡 La bombilla de arriba brilla: tu informe del psicólogo te espera.</p></div>`);
+      <div class="acts"><button class="btn" data-close data-re>🔁 Revancha</button></div><p class="note">💡 La bombilla de arriba brilla: tu informe del psicólogo te espera.</p></div>`);
     hookEnd();
   }
   function lose(who, secs) {
     if (G.over) return; stopAll(); report('lose', who); api.sound('lose'); api.cheer('lose', `${who} ha terminado antes`);
     setTimeout(() => { api.modal(`<div class="spw"><div class="trofeo">💪</div><h2>Otra vez será</h2><p><b>${esc(who)}</b> ha encontrado todas las palabras${secs ? ` en <b>${mmss(secs)}</b>` : ''}.</p><div class="rank">${rank()}</div><p class="note">¡La próxima es tuya!</p>
-      <div class="acts"><button class="btn" data-close data-re>🔁 Revancha</button><button class="btn ghost" data-close data-mn>Menú</button></div><p class="note">💡 La bombilla de arriba brilla: tu informe del psicólogo te espera.</p></div>`); hookEnd(); }, 1600);
+      <div class="acts"><button class="btn" data-close data-re>🔁 Revancha</button></div><p class="note">💡 La bombilla de arriba brilla: tu informe del psicólogo te espera.</p></div>`); hookEnd(); }, 1600);
   }
   function hookEnd() {
+    const sh = document.querySelector('#sheet'); if (sh && api.END_BAR && !sh.querySelector('[data-endagain]')) (sh.querySelector('.spw') || sh).insertAdjacentHTML('beforeend', api.END_BAR); // siempre: Volver a jugar / Salir al inicio
     const re = document.querySelector('#sheet [data-re]'), mn = document.querySelector('#sheet [data-mn]');
     if (re) re.onclick = () => { if (G.mode === 'online') revancha(); else start('solo', { tema: G.tema, lv: G.lv, mys: G.mys }); };
     if (mn) mn.onclick = () => menu();

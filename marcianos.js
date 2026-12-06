@@ -51,6 +51,10 @@ export function mount(root, api) {
   .mhud .md button{margin-top:2px;background:#39306a;color:#fff;border:0;border-radius:9px;font-size:14px;padding:2px 10px}
   .mstage{flex:1;min-height:0;width:100%;display:grid;place-items:center;position:relative}
   .mstage canvas{display:block;border-radius:12px;box-shadow:0 0 0 2px #39306a,0 0 30px #5b3cff33}
+  .mend{position:absolute;inset:0;z-index:20;display:grid;place-items:center;padding:14px;background:#0b081ccc;animation:mendIn .35s ease-out;overflow:auto}@keyframes mendIn{from{opacity:0}}
+  .mendc{width:min(400px,100%);background:var(--card);color:var(--ink);border:3px solid var(--line);border-radius:26px;padding:14px 16px 16px;box-shadow:0 20px 60px #000a;animation:mendPop .45s cubic-bezier(.3,1.5,.5,1)}@keyframes mendPop{from{transform:scale(.7)}}
+  .mendc .mfin{display:inline-block;background:#1d1838;color:#ffe14a;font:900 14px 'Courier New',monospace;letter-spacing:2px;padding:5px 14px;border-radius:10px;margin:0 auto 4px}.mendc{text-align:center}
+  .mendc .acts .btn{min-height:54px;font-size:18px}
   .mpause{position:absolute;inset:0;display:grid;place-items:center;background:#0009;color:#fff;font:900 28px var(--fh);text-align:center;z-index:3}.mpause small{display:block;font:700 15px var(--fb);opacity:.85;margin-top:6px}
   .mpads{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px calc(14px + env(safe-area-inset-bottom));
     background:linear-gradient(#34324a,#1f1d2e);border-top:3px solid #4a4766;box-shadow:inset 0 2px 0 #ffffff1a;position:relative;touch-action:none}
@@ -58,15 +62,18 @@ export function mount(root, api) {
   .mpads .cl{display:flex;align-items:center;gap:10px}
   .mpads .cl.tri{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;gap:4px 8px;justify-items:center}.mpads .cl.tri .ring.f{grid-column:1/-1}
   .mpads .tag{font:900 11px var(--fb);color:var(--pc);letter-spacing:1px;text-align:center;margin-bottom:2px}
-  .ring{border-radius:50%;padding:5px;background:radial-gradient(circle at 50% 40%,#111,#2a2838 70%);box-shadow:inset 0 3px 6px #000,0 1px 0 #6a6688,0 -1px 0 #0008}
-  .ab{--s:66px;width:var(--s);height:var(--s);border-radius:50%;border:0;padding:0;display:grid;place-items:center;position:relative;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;
-    background:radial-gradient(circle at 34% 28%,#ffffffb0 0 7%,#fff0 26%),radial-gradient(circle at 50% 60%,var(--c1),var(--c2) 72%);
-    box-shadow:0 8px 0 var(--c3),0 10px 12px #000a,inset 0 -5px 8px #0005,inset 0 3px 3px #ffffff66;transform:translateY(-5px);transition:transform .05s,box-shadow .05s}
-  .ab svg{width:44%;height:44%;filter:drop-shadow(0 2px 0 #0004)}
-  .ab.on{transform:translateY(2px);box-shadow:0 1px 0 var(--c3),0 2px 3px #000a,inset 0 5px 10px #0007,inset 0 -2px 3px #ffffff22}
-  .ab.blue{--c1:#5aa9ff;--c2:#1f5fc0;--c3:#123b7a}.ab.pink{--c1:#ff8fb5;--c2:#d43c74;--c3:#8a1f47}
-  .ab.red{--c1:#ff6a55;--c2:#c42a1e;--c3:#7a140c;--s:84px}.ab.red span{font:900 14px var(--fb);color:#fff;letter-spacing:1px;text-shadow:0 2px 0 #0005}
-  .duo .ab{--s:52px}.duo .ab.red{--s:58px}.duo .ab.red span{font-size:11px}
+  .ring{border-radius:20px;padding:6px;background:linear-gradient(#141320,#2c2a3c);box-shadow:inset 0 3px 6px #000,inset 0 -1px 0 #ffffff14,0 1px 0 #6a6688}
+  .ab{--s:64px;--d:9px;width:var(--s);height:var(--s);border-radius:16px;border:0;padding:0;display:grid;place-items:center;position:relative;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;
+    background:linear-gradient(160deg,#ffffff55 0 12%,#fff0 40%),linear-gradient(var(--c1),var(--c2));
+    box-shadow:inset 0 2px 0 #ffffff99,inset 0 -3px 0 #0003,inset 2px 0 0 #ffffff33,inset -2px 0 0 #0002,0 var(--d) 0 var(--c3),0 calc(var(--d) + 3px) 10px #000c;
+    transform:translateY(calc(var(--d) * -1));transition:transform .045s ease-out,box-shadow .045s ease-out}
+  .ab::before{content:"";position:absolute;inset:7px;border-radius:11px;background:linear-gradient(#ffffff26,#0000 60%,#00000014);box-shadow:inset 0 0 0 1px #ffffff1f;pointer-events:none}
+  .ab svg{width:46%;height:46%;filter:drop-shadow(0 2px 0 #0005);position:relative}
+  .ab.on{transform:translateY(-1px);box-shadow:inset 0 3px 7px #0006,inset 0 -1px 0 #ffffff22,0 1px 0 var(--c3),0 2px 3px #000a;filter:brightness(.92)}
+  .ab.on::before{background:linear-gradient(#0000001a,#0000)}
+  .ab.blue{--c1:#63b0ff;--c2:#2163c4;--c3:#123a78}.ab.pink{--c1:#ff95ba;--c2:#d63d76;--c3:#851d44}
+  .ab.red{--c1:#ff6d58;--c2:#c8281c;--c3:#76120b;--s:82px;border-radius:20px}.ab.red::before{border-radius:14px}.ab.red span{position:relative;font:900 14px var(--fb);color:#fff;letter-spacing:1px;text-shadow:0 2px 0 #0005}
+  .duo .ab{--s:52px;--d:7px;border-radius:13px}.duo .ab.red{--s:58px;border-radius:15px}.duo .ab.red span{font-size:11px}
   .mcw{text-align:center}.mcw .big{font:900 54px/1 'Courier New',monospace;color:var(--acc);margin:6px 0 2px}.mcw .rec{display:inline-block;background:#fff1c9;border:2px solid #e3bd5c;border-radius:99px;padding:4px 14px;font-weight:800;margin:6px 0;color:#6b5420}
   .mcw .st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.mcw .st div{background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:6px}.mcw .st b{display:block;font:800 20px var(--fh);color:var(--acc)}.mcw .st small{font-weight:800;color:var(--soft);font-size:12px}
   .mcw .trofeo{font-size:64px;line-height:1;animation:mcB 1s ease-in-out infinite alternate}@keyframes mcB{to{transform:translateY(-8px) rotate(6deg)}}
@@ -83,11 +90,11 @@ export function mount(root, api) {
   const A = () => { if (!api.soundOn()) return null; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch { return null; } return ac; };
   function tone(f, d, type = 'square', v = .06, f2) { const a = A(); if (!a) return; const t = a.currentTime, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + .02); }
   function noise(d, v = .2, fq = 900) { const a = A(); if (!a) return; const t = a.currentTime, b = a.createBuffer(1, a.sampleRate * d | 0, a.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / x.length, 2); const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = b; f.type = 'lowpass'; f.frequency.value = fq; g.gain.value = v; s.connect(f).connect(g).connect(a.destination); s.start(t); }
-  const sfx = { shoot: () => tone(1100, .1, 'square', .035, 260), kill: () => { noise(.18, .22, 2400); tone(420, .12, 'square', .03, 90); }, step: i => tone([98, 87, 78, 73][i % 4], .1, 'square', .07), ufo: () => tone(520, .09, 'sawtooth', .025, 780), ufoHit: () => { for (let i = 0; i < 6; i++) setTimeout(() => tone(600 + i * 180, .08, 'square', .04), i * 60); }, die: () => { noise(.9, .35, 500); tone(300, .8, 'sawtooth', .06, 40); }, wave: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, .14, 'square', .05), i * 110)) };
+  const sfx = { shoot: () => tone(1100, .1, 'square', .035, 260), kill: () => { noise(.18, .22, 2400); tone(420, .12, 'square', .03, 90); }, step: i => tone([98, 87, 78, 73][i % 4], .1, 'square', .07), ufo: () => tone(520, .09, 'sawtooth', .025, 780), ufoHit: () => { for (let i = 0; i < 6; i++) setTimeout(() => tone(600 + i * 180, .08, 'square', .04), i * 60); }, die: () => { noise(.9, .35, 500); tone(300, .8, 'sawtooth', .06, 40); }, down: big => { noise(.035, big ? .5 : .4, big ? 1800 : 2600); tone(big ? 140 : 190, .06, 'sine', .22, big ? 70 : 100); }, up: big => { noise(.025, .22, 3400); tone(big ? 260 : 320, .03, 'triangle', .06); }, wave: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, .14, 'square', .05), i * 110)) };
 
   /* ---------- menú ---------- */
   function menu() {
-    stop(); G = null; api.clearReport(); box.classList.remove('play');
+    stop(); G = null; box.querySelector('.mend')?.remove(); api.clearReport(); box.classList.remove('play');
     box.innerHTML = `<div class="menu"><div class="hero"><canvas id="mcHero"></canvas><h2>MARCIANITOS</h2></div>
       <div class="opt"><h3>🎮 ¿Quién juega?</h3><div class="seg"><button class="btn sm ${sel.mode === 'solo' ? 'on' : ''}" data-mode="solo">🧑‍🚀 Yo sola</button><button class="btn sm ${sel.mode === 'duo' ? 'on' : ''}" data-mode="duo">👯 Dos jugadores</button></div>
         ${sel.mode === 'duo' ? `<p>Los dos en este móvil: cada uno con su nave, sus botones y su marcador.</p><label class="f">Nombre del jugador 2<input class="in" id="mcP2" maxlength="14" value="${esc(sel.p2)}"></label>` : '<p>Tienes 3 vidas para llegar a la meta antes de que los marcianos aterricen.</p>'}</div>
@@ -267,22 +274,25 @@ export function mount(root, api) {
       html = `<div class="mcw"><div class="trofeo">${w ? '🏆' : '🤝'}</div>${w ? `<div class="ribbon">¡Gana ${esc(w.name)}!</div>` : '<h2>¡Empate!</h2>'}
         <div class="vs">${P.map(p => `<div style="background:${p.col}"><small>${esc(p.name)}</small><b>${p.score}</b></div>`).join('')}</div>
         <p>${w ? `🎉 ¡Felicidades, <b>${esc(w.name)}</b>!${G.why === 'meta' ? ` Ha llegado a ${G.target} puntos.` : ''}<br>💪 Otra vez será, <b>${esc(l.name)}</b>.` : 'Los dos con los mismos puntos. ¡Hay que desempatar!'}</p>
-        <div class="acts"><button class="btn" data-close id="mcAgain">🔁 Revancha</button><button class="btn ghost" data-close id="mcMenu">Menú</button></div></div>`;
+        </div>`;
     } else {
       const okm = outcome === 'win', txt = okm ? `👾 ¡He salvado la Tierra en Marcianitos de IQMe! ${me.score} puntos en ${mmss(G.t)}. ¿Te atreves? ${url}` : `👾 He hecho ${me.score} puntos en Marcianitos de IQMe. ¿Me superas? ${url}`;
       html = `<div class="mcw"><div class="trofeo">${okm ? '🏆' : '👾'}</div><h2>${okm ? '¡Misión cumplida!' : G.why === 'invasion' ? '¡Te han invadido!' : '¡Sin vidas!'}</h2><div class="big">${me.score}</div><p style="margin:0">puntos${okm ? ` · meta ${G.target} ✅` : ` de ${G.target}`}</p>
         ${rec ? `<div class="rec">🏆 ${prevBest ? `¡Nuevo récord! Antes: ${prevBest}` : '¡Tu primer récord!'}</div>` : prevBest ? `<p class="note" style="margin:4px 0">Tu récord: <b>${prevBest}</b></p>` : ''}
         <div class="st"><div><b>${mmss(G.t)}</b><small>tiempo</small></div><div><b>${G.wave}</b><small>oleada</small></div><div><b>${acc}%</b><small>puntería</small></div></div>
         <div class="acts"><a class="share" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${WA}Enviar por WhatsApp</a></div>
-        <div class="acts"><button class="btn" data-close id="mcAgain">${okm ? 'Otra partida' : 'Reintentar'}</button><button class="btn ghost" data-close id="mcMenu">Menú</button></div></div>`;
+        </div>`;
     }
-    api.modal(html + '<p class="note">💡 La bombilla de arriba brilla: tu informe del psicólogo te espera.</p>');
-    document.getElementById('mcAgain').onclick = () => { stop(); start(); }; document.getElementById('mcMenu').onclick = menu;
+    // el final sale dentro del juego, encima de la pantalla: «Partida terminada» con Volver a jugar y Salir
+    box.querySelector('.mend')?.remove(); const E = document.createElement('div'); E.className = 'mend';
+    E.innerHTML = `<div class="mendc"><div class="mfin">🏁 PARTIDA TERMINADA</div>${html}<p class="note">💡 La bombilla de arriba brilla: tu informe del psicólogo te espera.</p>${api.END_BAR || ''}</div>`;
+    box.appendChild(E); api.sound('star');
+
   }
   function pause(on) { if (!G || G.over) return; G.paused = on; box.querySelector('.mpause')?.remove(); if (on) { const d = document.createElement('div'); d.className = 'mpause'; d.innerHTML = '<div>⏸ Pausa<small>Toca para seguir</small></div>'; d.onclick = () => pause(false); box.querySelector('#mStage').appendChild(d); } }
 
   /* ---------- botones de recreativa ---------- */
-  const press = (el, on) => { const p = G?.P[+el.dataset.p]; el.classList.toggle('on', on); if (!p || G.over) return; p.k[el.dataset.k] = on ? 1 : 0; if (on) { A(); try { navigator.vibrate && navigator.vibrate(8); } catch {} } };
+  const press = (el, on) => { const p = G?.P[+el.dataset.p]; if (el.classList.contains('on') !== on) (on ? sfx.down : sfx.up)(el.dataset.k === 'f'); el.classList.toggle('on', on); if (!p || G.over) return; p.k[el.dataset.k] = on ? 1 : 0; if (on) { A(); try { navigator.vibrate && navigator.vibrate(8); } catch {} } };
   box.addEventListener('pointerdown', e => { const b = e.target.closest('.ab'); if (!b) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} press(b, true); });
   const rel = e => { const b = e.target.closest?.('.ab'); if (b) press(b, false); };
   box.addEventListener('pointerup', rel); box.addEventListener('pointercancel', rel); box.addEventListener('lostpointercapture', rel);

@@ -145,6 +145,14 @@ export function mount(root, api) {
   .pzw .foto{width:100%;max-height:190px;object-fit:cover;border-radius:16px;box-shadow:0 6px 14px #0003;margin:4px 0}
   .pzw .trofeo{font-size:64px;line-height:1;animation:pzBounce 1s ease-in-out infinite alternate}@keyframes pzBounce{to{transform:translateY(-8px) rotate(6deg)}}
   .pzw .ribbon{display:inline-block;background:linear-gradient(#ffd75a,#f0a500);color:#5b3a00;font:900 22px var(--fh);padding:6px 22px;border-radius:12px;box-shadow:0 4px 0 #b77a00;margin:6px 0}
+  .pzfull{position:fixed;inset:0;z-index:55;background:#000;display:grid;place-items:center;animation:pzIn .6s ease-out;cursor:pointer}
+  .pzfull>i{position:absolute;inset:-30px;background:center/cover no-repeat;filter:blur(22px) brightness(.55)}
+  .pzfull img{position:relative;max-width:100vw;max-height:100dvh;width:100%;height:100%;object-fit:contain;animation:pzZoom 1.2s ease-out}
+  .pzfull.out{opacity:0;transition:opacity .3s}
+  .pzfullT{position:absolute;left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:0 16px;pointer-events:none}
+  .pzfullT b{font:900 26px var(--fh);color:#fff;text-shadow:0 2px 8px #000,0 0 18px #000a;background:#0006;padding:6px 18px;border-radius:16px}
+  .pzfullT span{font:800 15px var(--fb);color:#fff;background:#0007;padding:5px 14px;border-radius:99px;animation:pzBlink 1.4s ease-in-out infinite}
+  @keyframes pzIn{from{opacity:0}}@keyframes pzZoom{from{transform:scale(.85)}}@keyframes pzBlink{50%{opacity:.55}}
   .share{display:inline-flex;align-items:center;gap:8px;justify-content:center;min-height:48px;padding:10px 18px;border-radius:999px;background:#25d366;color:#fff;font:700 17px var(--fh);text-decoration:none;box-shadow:0 4px 0 #1a9e4b}.share svg{width:22px;height:22px}
   </style><div class="pz" id="pz"></div>`;
   const box = root.querySelector('#pz'), esc = api.esc, cloud = api.store.cloud;
@@ -153,7 +161,7 @@ export function mount(root, api) {
   Promise.all(FOTOS.map(x => urlOf(x.f))).then(() => { if (box.querySelector('.menu')) menu(); }); // miniaturas ligeras
   const WA = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>`;
 
-  function cleanup() { clearInterval(tick); tick = null; unsubs.forEach(u => { try { u(); } catch {} }); unsubs = []; boards.forEach(b => b.off && b.off()); boards = []; if (onR) { removeEventListener('resize', onR); onR = null; } box.classList.remove('duo'); }
+  function cleanup() { G?.fin?.remove(); clearInterval(tick); tick = null; unsubs.forEach(u => { try { u(); } catch {} }); unsubs = []; boards.forEach(b => b.off && b.off()); boards = []; if (onR) { removeEventListener('resize', onR); onR = null; } box.classList.remove('duo'); }
   function menu() {
     cleanup(); G = null; api.clearReport();
     const fb = x => URLS[x.f] ? `style="background-image:url('${URLS[x.f]}')"` : '';
@@ -233,15 +241,23 @@ export function mount(root, api) {
     if (G.mode === 'solo') return soloEnd();
     const iWin = i === 0, oth = G.mode === 'duo' ? G.P[1 - i].name : G.rival;
     report(iWin ? 'win' : 'lose');
-    if (G.mode === 'duo') { api.sound('win'); api.cheer('win', `¡${p.name} ha terminado primero!`); setTimeout(() => duoEnd(i), 1700); }
-    else { api.sound('win'); api.cheer('win', `¡Has ganado a ${oth}!`); setTimeout(() => winnerPopup(), 1700); }
+    if (G.mode === 'duo') fotoFinal(`🏆 ¡${p.name} lo ha conseguido!`, () => duoEnd(i));
+    else fotoFinal('🏆 ¡Lo has conseguido!', winnerPopup);
   }
   function lose(rsecs) { // online: el rival ha terminado antes
     if (G.over) return; stopAll(); report('lose'); api.sound('lose'); api.cheer('lose', `${G.rival} lo ha terminado antes`);
     if (G.R) { G.R.set([...Array(G.n * G.n).keys()]); G.R.done(); }
     setTimeout(() => api.modal(`<div class="pzw"><div class="trofeo">💪</div><h2>Otra vez será</h2><p><b>${esc(G.rival)}</b> ha terminado el puzle${rsecs ? ` en <b>${mmss(rsecs)}</b>` : ''}.</p><p class="note">Te quedaban ${G.n * G.n - 1 - G.P[0].b.filter((v, k) => v === k && v !== G.n * G.n - 1).length} piezas por colocar. ¡La revancha es tuya!</p>
-      <div class="acts"><button class="btn" data-close data-re>🔁 Revancha</button><button class="btn ghost" data-close data-mn>Menú</button></div><p class="note">💡 La bombilla de arriba brilla: tu informe del psicólogo te espera.</p></div>`), 1600);
+      <div class="acts"><button class="btn" data-close data-re>🔁 Revancha</button></div><p class="note">💡 La bombilla de arriba brilla: tu informe del psicólogo te espera.</p></div>`), 1600);
     hookEnd();
+  }
+  function fotoFinal(txt, then) { // la foto terminada a pantalla completa con fuegos artificiales; al tocar, el resumen
+    const F = document.createElement('div'); F.className = 'pzfull';
+    F.innerHTML = `<i style="background-image:url('${G.src}')"></i><img src="${G.src}" alt=""><div class="pzfullT"><b>${esc(txt)}</b><span>👆 Toca para ver tu resultado</span></div>`;
+    document.body.appendChild(F); api.sound('win'); api.fireworks(6000);
+    let ok = false; setTimeout(() => ok = true, 700); // que no se cierre con el último toque del puzle
+    F.onclick = () => { if (!ok) return; F.classList.add('out'); setTimeout(() => F.remove(), 300); api.sound('pop'); then(); };
+    G.fin = F;
   }
   function report(outcome) {
     const p = G.P[0]; if (G.mode !== 'solo' && p.m < 3) return;
@@ -250,33 +266,34 @@ export function mount(root, api) {
   function soloEnd() {
     const p = G.P[0], prev = prog.best[G.lv], rec = !prev || G.secs < prev; G.record = rec && !!prev; G.prev = prev || 0;
     prog.best[G.lv] = Math.min(prev || 1e9, Math.round(G.secs)); prog.n[G.lv] = (prog.n[G.lv] || 0) + 1; prog.sel = sel; api.setProg('puzle', prog);
-    report('win'); api.sound('win'); api.cheer('win', '¡Puzle terminado!');
+    report('win');
     const txt = `🧩 ¡He terminado el puzle ${LV[G.lv].t} (${G.n}×${G.n}) de IQMe en ${mmss(G.secs)} con ${p.m} movimientos! ¿Lo mejoras? ${URL_IQME}`;
-    setTimeout(() => {
+    fotoFinal('🎉 ¡Puzle completado!', () => {
       api.modal(`<div class="pzw"><h2>🎉 ¡Puzle completado! 🎉</h2><img class="foto" src="${G.src}" alt=""><p style="margin:0">Lo has terminado en</p><div class="big">${mmss(G.secs)}</div>
         ${rec ? `<div class="rec">🏆 ${prev ? `¡Nuevo récord! Antes: ${mmss(prev)}` : '¡Tu primer récord en este nivel!'}</div>` : `<p class="note" style="margin:4px 0">Tu récord en ${LV[G.lv].t}: <b>${mmss(prev)}</b></p>`}
         <div class="st"><div><b>${p.m}</b><small>movimientos</small></div><div><b>${G.n}×${G.n}</b><small>${LV[G.lv].t}</small></div><div><b>${prog.n[G.lv]}º</b><small>puzle</small></div></div>
         <div class="acts"><a class="share" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${WA}Enviar por WhatsApp</a></div>
-        <div class="acts"><button class="btn" data-close data-re>Otro puzle</button><button class="btn ghost" data-close data-mn>Menú</button></div>
+        <div class="acts"><button class="btn" data-close data-re>Otro puzle</button></div>
         <p class="note">💡 La bombilla de arriba brilla: tu informe del psicólogo te espera.</p></div>`);
       hookEnd();
-    }, 1500);
+    });
   }
   function duoEnd(i) {
     const w = G.P[i], l = G.P[1 - i];
     api.modal(`<div class="pzw"><div class="trofeo">🏆</div><div class="ribbon">¡Gana ${esc(w.name)}!</div><p>Ha terminado el puzle en <b>${mmss(G.secs)}</b> con ${w.m} movimientos.</p><img class="foto" src="${G.src}" alt="">
       <p>🎉 ¡Felicidades, <b>${esc(w.name)}</b>!<br>💪 Otra vez será, <b>${esc(l.name)}</b>.</p>
-      <div class="acts"><button class="btn" data-close data-re>🔁 Revancha</button><button class="btn ghost" data-close data-mn>Menú</button></div></div>`);
+      <div class="acts"><button class="btn" data-close data-re>🔁 Revancha</button></div></div>`);
     hookEnd();
   }
   function winnerPopup() {
     const txt = `🏆 ¡He ganado a ${G.rival} al puzle ${LV[G.lv].t} de IQMe en ${mmss(G.secs)}! ${URL_IQME}`;
     api.modal(`<div class="pzw"><div class="trofeo">🏆</div><div class="ribbon">¡Has ganado!</div><p>🎉 ¡Felicidades, <b>${esc(api.me.name)}</b>! Has terminado antes que <b>${esc(G.rival)}</b>.</p><div class="big">${mmss(G.secs)}</div><img class="foto" src="${G.src}" alt="">
       <div class="acts"><a class="share" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${WA}Presumir por WhatsApp</a></div>
-      <div class="acts"><button class="btn" data-close data-re>🔁 Revancha</button><button class="btn ghost" data-close data-mn>Menú</button></div><p class="note">💡 La bombilla de arriba brilla: tu informe del psicólogo te espera.</p></div>`);
+      <div class="acts"><button class="btn" data-close data-re>🔁 Revancha</button></div><p class="note">💡 La bombilla de arriba brilla: tu informe del psicólogo te espera.</p></div>`);
     hookEnd();
   }
   function hookEnd() {
+    const sh = document.querySelector('#sheet'); if (sh && api.END_BAR && !sh.querySelector('[data-endagain]')) (sh.querySelector('.pzw') || sh).insertAdjacentHTML('beforeend', api.END_BAR); // siempre: Volver a jugar / Salir al inicio
     const re = document.querySelector('#sheet [data-re]'), mn = document.querySelector('#sheet [data-mn]');
     if (re) re.onclick = () => { if (G.mode === 'online') revancha(); else start(G.mode, G.mode === 'duo' ? { lv: G.lv, foto: G.foto } : {}); };
     if (mn) mn.onclick = () => menu();

@@ -221,7 +221,7 @@ const state = { me: null, custom: ls.get('iqme.custom', null) || { ...DEF_CUSTOM
 setSkin(state.skin);
 
 /* ---------- JUEGOS ---------- */
-const VERSION = 'V20'; // versión de la app: se ve en el inicio
+const VERSION = 'V24'; // versión de la app: se ve en el inicio
 const GAMES = [
   { id: 'park', short: 'Saca el coche rojo', name: 'Atasco', sub: 'Saca tu coche rojo del parking', tag: 'Pensar', c: '#2ec4b6', mod: './park.js' },
   { id: 'c4', short: 'Máquina, móvil u online', name: '4 en raya', sub: 'Contra la máquina, en el móvil o online', tag: 'Divertirse', c: '#2a5bd7', mod: './c4.js' },
@@ -829,7 +829,19 @@ function loadImgs(id) { // las imágenes de cada juego solo se descargan al abri
   if (!IMGPACK[id]) return Promise.resolve();
   return imgDone[id] = imgDone[id] || new Promise(r => { const sc = document.createElement('script'); sc.src = `imagenes-${id}.js`; sc.onload = r; sc.onerror = () => { delete imgDone[id]; r(); }; document.head.appendChild(sc); });
 }
+/* ---------- AL ACABAR CUALQUIER JUEGO: «Volver a jugar» (pantalla del juego desde el principio) o «Salir al inicio» ---------- */
+const END_BAR = '<div class="endbar"><button class="btn" data-endagain>🔁 Volver a jugar</button><button class="btn ghost" data-endhome>🏠 Salir al inicio</button></div>';
+let endT = 0, endTimer = 0;
+function gameEnded() { // lo llama api.finish: si el juego no enseña ningún aviso final, sale uno con los dos botones
+  endT = Date.now(); clearTimeout(endTimer);
+  endTimer = setTimeout(() => { if (!state.game || $('#game').classList.contains('hide') || !$('#modal').classList.contains('hide') || document.querySelector('.pzfull,.mend,#tup')) return;
+    modal(`<div style="text-align:center"><div style="font-size:52px;line-height:1">🏁</div><h2>¡Partida terminada!</h2><p class="note">💡 La bombilla de arriba brilla: tu informe del psicólogo te espera.</p>${END_BAR}</div>`); }, 4000);
+}
+function restartGame() { const id = state.gameId; $('#modal').classList.add('hide'); endT = 0; clearTimeout(endTimer); if (state.game?.unmount) state.game.unmount(); state.game = null; if (id) openGame(id); else goHome(); }
+function exitHome() { $('#modal').classList.add('hide'); endT = 0; clearTimeout(endTimer); goHome(); }
+document.addEventListener('click', e => { if (e.target.closest('[data-endagain]')) { e.stopPropagation(); sound('tap'); restartGame(); } else if (e.target.closest('[data-endhome]')) { e.stopPropagation(); sound('tap'); exitHome(); } }, true);
 async function openGame(id) {
+  state.gameId = id;
   active();
   const g = GAMES.find(x => x.id === id);
   show('game'); $('#gtitle').textContent = g.name; $('#gbody').innerHTML = '<div class="empty">Abriendo el juego…</div>';
@@ -918,17 +930,19 @@ function editor() {
 
 /* ---------- API para los juegos ---------- */
 const api = {
-  sound, toast, confetti, fireworks, cheer, modal, esc, wait: waitFor,
+  sound, toast, confetti, fireworks, cheer, esc, wait: waitFor, END_BAR, restart: restartGame, home: exitHome,
+  modal: (h, c) => modal(endT && Date.now() - endT < 20000 && !/data-endagain/.test(h) ? h + END_BAR : h, c), // al acabar, todos los avisos finales llevan los dos botones
   soundOn: () => state.sound, setSound(v) { state.sound = v; ls.set('iqme.sound', v); $('#snd')?.classList.toggle('on', v); },
   get me() { return state.me; },
   skin() { return SKINS[state.skin]; },
   store, getProg: g => store.getProg(state.me.k, g).catch(() => ({})), setProg: (g, v) => store.setProg(state.me.k, g, v).catch(() => {}),
   async finish(result) {
+    gameEnded();
     const r = makeReport(result, state.me.name, state.me.k); r.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); r.at = Date.now(); r.game = result.game;
     setReady(r);
     try { await store.addReport(state.me.k, r); } catch { toast('No he podido guardar el informe'); }
   },
-  clearReport() { setReady(null); },
+  clearReport() { setReady(null); endT = 0; clearTimeout(endTimer); },
 };
 
 /* ---------- PANTALLA DE ESPERA ---------- */

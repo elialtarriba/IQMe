@@ -74,9 +74,9 @@ export function mount(root, api) {
   .cfrow{display:flex;gap:6px}.cfrow .btn{flex:1;min-height:40px;font-size:14px}.cfrow .btn.on{background:var(--acc);color:var(--onacc)}
   .cfhint{text-align:center;font-weight:800;font-size:13px;color:var(--soft)}
   .cfb.multi{touch-action:pan-y}
-  .cfb{width:min(620px,100%);flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cw,64px),1fr));gap:6px;align-content:start;padding:6px;background:linear-gradient(#f6ead7,#ecd9bd);border-radius:20px;box-shadow:inset 0 0 0 3px #d9bf98}
-  .cfc{position:relative;aspect-ratio:4/5;border-radius:12px;overflow:hidden;background:#ddd;box-shadow:0 2px 5px #0003;cursor:pointer;transition:transform .35s,opacity .35s,filter .35s}
-  .cfc img{width:100%;height:100%;object-fit:cover;display:block}
+  .cfb{width:min(620px,100%);flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cw,64px),1fr));grid-auto-rows:max-content;gap:6px;align-content:start;-webkit-overflow-scrolling:touch;padding:6px;background:linear-gradient(#f6ead7,#ecd9bd);border-radius:20px;box-shadow:inset 0 0 0 3px #d9bf98}
+  .cfc{position:relative;height:0;padding-bottom:125%;border-radius:12px;overflow:hidden;background:#ddd;box-shadow:0 2px 5px #0003;cursor:pointer;transition:transform .35s,opacity .35s,filter .35s}
+  .cfc img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
   .cfc.out{opacity:.28;filter:grayscale(1);transform:scale(.92)}
   .cfc.out::after{content:'';position:absolute;inset:0;background:linear-gradient(45deg,transparent 46%,#e8452c 46%,#e8452c 54%,transparent 54%)}
   .cfc.mine{box-shadow:0 0 0 3px #f0a500,0 2px 5px #0003}
@@ -207,7 +207,7 @@ export function mount(root, api) {
     if (G.mode === 'online' && !myTurn()) return api.toast('Espera tu turno');
     const target = G.mode === 'solo' ? G.sec : G.opp.sec, a = answer(F[target], q);
     G.asked.push({ q, a }); G.justNow = true; api.sound(a ? 'star' : 'tap');
-    if (sel.auto) { let n = 0; G.ids.forEach(i => { if (!G.out.has(i) && answer(F[i], q) !== a) { G.out.add(i); n++; } }); if (n) setTimeout(() => api.toast(`${n} cara${n === 1 ? '' : 's'} tachada${n === 1 ? '' : 's'} · quedan ${left()}`), 250); }
+    if (sel.auto) { let n = 0; G.ids.forEach(i => { if (!G.out.has(i) && answer(F[i], q) !== a) { G.out.add(i); n++; } }); }
     if (G.mode === 'online') { G.n++; send(); }
     paint();
   }

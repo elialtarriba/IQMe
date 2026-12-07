@@ -312,7 +312,7 @@ function caras(r, name) {
 }
 
 function mastermind(r, name) {
-  const chips = [r.level, `${r.tries} de ${r.max} intentos`, `Tiempo: ${mmss(r.secs)}`]; if (r.opponent) chips.push(`${r.opponent}: ${r.rtries} intentos`);
+  const chips = [r.level, `${r.tries} intentos (objetivo ${r.max})`, `Tiempo: ${mmss(r.secs)}`]; if (r.opponent) chips.push(`${r.opponent}: ${r.rtries} intentos`);
   let verdict, text, smile;
   if (r.outcome === 'win') {
     const top = r.tries <= (r.max <= 10 ? 5 : 7);

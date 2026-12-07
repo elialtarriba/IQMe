@@ -136,7 +136,7 @@ export function mount(root, api) {
   function openZoom(list, k, inGame) {
     closeZoom(); const el = document.createElement('div'); el.className = 'cfz'; document.body.appendChild(el); zoom = { el, list, k, inGame };
     let sx = null; el.addEventListener('pointerdown', e => { if (e.target.tagName === 'IMG') sx = e.clientX; });
-    el.addEventListener('pointerup', e => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1); else if (Math.abs(dx) < 10) closeZoom(); });
+    let swiped = false; el.addEventListener('pointerup', e => { if (sx == null) return; const dx = e.clientX - sx; sx = null; swiped = Math.abs(dx) > 10; if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1); });
     const step = d => { zoom.k = (zoom.k + d + zoom.list.length) % zoom.list.length; api.sound('tap'); draw(); };
     const draw = () => {
       const idx = zoom.list[zoom.k], out = G?.out.has(idx), canPlay = inGame && G && !G.over;
@@ -147,7 +147,7 @@ export function mount(root, api) {
           <button class="btn ghost" data-z="out">${out ? '↩ Recuperar' : '❌ Tachar'}</button>
           <button class="btn" data-z="go" ${guess ? '' : 'disabled'}>🎯 ¡Es esta!</button></div>${!guess && G.mode === 'online' ? '<p style="color:#fff;margin:0;font-weight:700">Espera tu turno para decir «¡Es esta!»</p>' : ''}` : ''}`;
     };
-    el.onclick = e => { const z = e.target.closest('[data-z]')?.dataset.z; if (!z && e.target === el) return closeZoom(); const idx = zoom.list[zoom.k];
+    el.onclick = e => { const z = e.target.closest('[data-z]')?.dataset.z; if (!z && e.target.tagName === 'IMG') { e.preventDefault(); e.stopPropagation(); if (swiped) { swiped = false; return; } return closeZoom(); } if (!z && e.target === el) return closeZoom(); const idx = zoom.list[zoom.k];
       if (z === 'x') closeZoom(); else if (z === 'p') step(-1); else if (z === 'n') step(1);
       else if (z === 'out') { toggleOut(idx); draw(); }
       else if (z === 'go') { closeZoom(); guessFace(idx); }

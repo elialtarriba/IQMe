@@ -54,6 +54,27 @@ function c4(r, name) {
   return { title: '4 en raya', verdict, text, smile, chips };
 }
 
+function damas(r, name) {
+  const who = r.mode === 'ai' ? `la máquina (${({ easy: 'fácil', medium: 'media', hard: 'difícil' })[r.level] || 'IQMe'})` : r.mode === 'online' ? (r.opponent || 'tu rival online') : (r.opponent || 'tu rival');
+  const chips = [r.outcome === 'win' ? 'Victoria' : r.outcome === 'lose' ? 'Derrota' : 'Tablas', `Contra ${who}`, `${r.moves} jugadas`, `${r.caps} fichas comidas`, `Tiempo: ${mmss(r.secs)}`];
+  if (r.crowns) chips.push(`${r.crowns} dama${r.crowns > 1 ? 's' : ''} coronada${r.crowns > 1 ? 's' : ''}`);
+  let verdict, text, smile;
+  if (r.outcome === 'win') {
+    verdict = pick(['Estratega de madera', 'Táctica de salón', 'Cabeza fría']);
+    text = `${name}, has ganado a ${who}. Comiste ${r.caps} ficha${r.caps === 1 ? '' : 's'}${r.crowns ? ` y coronaste ${r.crowns} dama${r.crowns > 1 ? 's' : ''}` : ''}: planificar saltos encadenados exige memoria de trabajo y mirar varias jugadas por delante. Lo que no gusta oír: ganar así te va a convertir en la persona que nadie quiere tener enfrente en las sobremesas.`;
+    smile = pick(['Lo bueno: tu cerebro ha hecho gimnasia de la buena. Hoy te mereces algo dulce. 🍰', 'Lo bueno: has demostrado que pensar con antelación no es solo cosa de ordenadores. 🧠']);
+  } else if (r.outcome === 'lose') {
+    verdict = pick(['Derrota digna', 'Batalla bien peleada']);
+    text = `Esta vez ha ganado ${who}. Comiste ${r.caps} ficha${r.caps === 1 ? '' : 's'}, así que algo hiciste bien. Lo que no gusta oír: en las damas se pierde casi siempre por un salto que no se vio venir. Antes de soltar la ficha, mira qué casilla queda libre detrás de ella.`;
+    smile = pick(['Lo bueno: perder enseña más que ganar. La revancha es tuya. 🔁', 'Lo bueno: hasta los campeones pierden; lo que no hacen es dejar de jugar. 🏁']);
+  } else {
+    verdict = 'Tablas de titanes';
+    text = `Nadie ha podido ganar. Eso dice que defendiste muy bien: no regalaste fichas. Lo que no gusta oír: tampoco te lanzaste a arriesgar. A veces una dama bien colocada vale más que mucha prudencia.`;
+    smile = '…lo cual, bien pensado, es lo que hace la gente sensata con el dinero. 🤝';
+  }
+  return { title: 'Damas', verdict, text, smile, chips };
+}
+
 function stroop(r, name) {
   const chips = [`${r.acc}% aciertos`, `${r.mean} ms por palabra`, `Efecto «engaño»: ${Math.max(0, r.interf)} ms`, `${r.errors} fallo${r.errors === 1 ? '' : 's'}`];
   if (r.readErr) chips.push(`${r.readErr} vez${r.readErr > 1 ? 'es' : ''} leíste en vez de mirar`);
@@ -731,7 +752,7 @@ function componer(r, name, rep, band) {
 
 export function makeReport(r, name, me) {
   const ctx = contexto(r, me);
-  const rep = ({ caras, cartas, comecocos, mastermind, sopa, puzle, marcianos, park, c4, stroop, reflex, oca, parejas, sudoku, pelotas, solitario, parchis, tetris, candy, ingenio, crucigrama })[r.game](r, name);
+  const rep = ({ caras, cartas, comecocos, mastermind, sopa, puzle, marcianos, park, c4, damas, stroop, reflex, oca, parejas, sudoku, pelotas, solitario, parchis, tetris, candy, ingenio, crucigrama })[r.game](r, name);
   if (r.game === 'ingenio' && r.modo === 'evaluacion') return rep;
   try { const band = BAND[r.game]?.(r) || 'mid'; componer(r, name, rep, band); } catch (e) { /* si algo falla, queda el informe de siempre */ }
   const extra = spice(r, ctx).join(' ');

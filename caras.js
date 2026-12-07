@@ -1,7 +1,7 @@
 // IQMe · IQCARAS: adivina la cara escondida haciendo preguntas. Sola contra IQMe u online contra alguien (cada uno esconde una cara)
 const LV = {
-  facil: { t: 'Fácil', n: 20, txt: '20 caras en el tablero' },
-  medio: { t: 'Intermedio', n: 40, txt: '40 caras en el tablero' },
+  facil: { t: 'Fácil', n: 0, txt: 'Todas las caras en el tablero' },
+  medio: { t: 'Intermedio', n: 0, txt: 'Todas las caras en el tablero' },
   dificil: { t: 'Difícil', n: 0, txt: 'Todas las caras en el tablero' },
 };
 // Preguntas ya preparadas: el juego las contesta solo mirando la cara escondida
@@ -20,6 +20,9 @@ const QS = [
     ['¿Lleva ropa verde?', 'r', 'v'], ['¿Lleva ropa azul?', 'r', 'a'], ['¿Lleva ropa roja o granate?', 'r', 'r'], ['¿Lleva ropa naranja?', 'r', 'n'],
     ['¿Lleva ropa marrón?', 'r', 'm'], ['¿Lleva ropa blanca o beige?', 'r', 'b'], ['¿Lleva ropa gris o negra?', 'r', 'g'], ['¿Lleva ropa rosa o lila?', 'r', 'l'],
     ['¿Lleva ropa amarilla?', 'r', 'y'], ['¿Lleva ropa con dibujos o rayas?', 'f', 'E']] },
+  { g: 'Más', i: '✨', l: [
+    ['¿Sonríe?', 'f', 'S'], ['¿Tiene flequillo?', 'f', 'Q'], ['¿Lleva sombrero o gorra?', 'f', 'H'], ['¿Lleva turbante o pañuelo en la cabeza?', 'f', 'W'],
+    ['¿Tiene un puntito en la frente?', 'f', 'I'], ['¿Lleva aros grandes en las orejas?', 'f', 'K'], ['¿Lleva capucha?', 'f', 'U'], ['¿Tiene la barba larga?', 'f', 'Y']] },
 ];
 const QL = QS.flatMap(g => g.l); // índice global de cada pregunta
 const parse = t => { const [s, e, p, r, f = ''] = t.split(' '); return { s, e, p, r, f: f === '-' ? '' : f }; };
@@ -35,7 +38,7 @@ const hFace = (i, x, y, w = 40, out = false, ring = false) => `<g transform="tra
 const chip = (x, y, w, t, fill = '#fff', col = '#333') => `<rect x="${x}" y="${y}" width="${w}" height="30" rx="15" fill="${fill}" stroke="#e0cfb4" stroke-width="2"/><text x="${x + w / 2}" y="${y + 20}" font-size="13" font-weight="800" text-anchor="middle" fill="${col}" font-family="sans-serif">${t}</text>`;
 export const HELP = { title: 'IQCaras', steps: [
   { t: 'Una cara está escondida', d: 'En el tablero hay muchas caras. Una de ellas es la secreta (en «Yo sola», la esconde IQMe). Tu misión: descubrir cuál es.', img: `<svg viewBox="0 0 220 130"><rect x="4" y="6" width="212" height="118" rx="16" fill="#f3e6d3"/>${[2, 20, 12, 23].map((f, k) => hFace(f, 14 + k * 44, 22)).join('')}<rect x="190" y="22" width="22" height="50" rx="8" fill="#2b2238"/><text x="201" y="55" font-size="24" font-weight="900" text-anchor="middle" fill="#ffe14a" font-family="sans-serif">?</text><text x="110" y="105" font-size="15" font-weight="900" text-anchor="middle" fill="#7a5a32" font-family="sans-serif">¿Quién será? 🤔</text></svg>` },
-  { t: 'Toca una pregunta', d: 'Abajo tienes las preguntas ya hechas, en 4 pestañas: 👤 Persona, 💇 Pelo, 👀 Cara y 👕 Ropa. Tocas una y el juego contesta solo «Sí» o «No». ¡Nadie tiene que contestar a mano!', img: `<svg viewBox="0 0 220 130">${chip(18, 14, 42, '👤', '#0b4a5c', '#fff')}${chip(68, 14, 42, '💇')}${chip(118, 14, 42, '👀')}${chip(168, 14, 42, '👕')}${chip(40, 56, 140, '👆 ¿Lleva gafas?')}<rect x="70" y="94" width="80" height="30" rx="15" fill="#3fae4f"/><text x="110" y="114" font-size="15" font-weight="900" text-anchor="middle" fill="#fff" font-family="sans-serif">✅ Sí</text></svg>` },
+  { t: 'Toca una pregunta', d: 'Abajo tienes las preguntas ya hechas, en 5 pestañas: 👤 Persona, 💇 Pelo, 👀 Cara, 👕 Ropa y ✨ Más. Tocas una y el juego contesta solo «Sí» o «No». ¡Nadie tiene que contestar a mano!', img: `<svg viewBox="0 0 220 130">${chip(18, 14, 42, '👤', '#0b4a5c', '#fff')}${chip(68, 14, 42, '💇')}${chip(118, 14, 42, '👀')}${chip(168, 14, 42, '👕')}${chip(40, 56, 140, '👆 ¿Lleva gafas?')}<rect x="70" y="94" width="80" height="30" rx="15" fill="#3fae4f"/><text x="110" y="114" font-size="15" font-weight="900" text-anchor="middle" fill="#fff" font-family="sans-serif">✅ Sí</text></svg>` },
   { t: 'Las que no encajan se tachan', d: 'Si la respuesta es «Sí, lleva gafas», se tachan solas todas las caras SIN gafas. Así cada vez quedan menos. (En el menú puedes elegir tacharlas tú.)', img: `<svg viewBox="0 0 220 130">${hFace(2, 12, 14, 44)}${hFace(20, 62, 14, 44, true)}${hFace(17, 112, 14, 44)}${hFace(12, 162, 14, 44, true)}<text x="110" y="100" font-size="14" font-weight="900" text-anchor="middle" fill="#3fae4f" font-family="sans-serif">👓 con gafas: se quedan</text><text x="110" y="120" font-size="14" font-weight="900" text-anchor="middle" fill="#e8452c" font-family="sans-serif">❌ sin gafas: tachadas</text></svg>` },
   { t: 'Mira de cerca', d: 'Toca cualquier cara para verla en grande. Desliza el dedo (o usa las flechas ‹ ›) para pasar a la siguiente. Desde ahí puedes tacharla o recuperarla.', img: `<svg viewBox="0 0 220 130">${hFace(33, 80, 8, 60)}<circle cx="40" cy="48" r="18" fill="#2b2238"/><text x="40" y="56" font-size="22" font-weight="900" text-anchor="middle" fill="#fff" font-family="sans-serif">‹</text><circle cx="180" cy="48" r="18" fill="#2b2238"/><text x="180" y="56" font-size="22" font-weight="900" text-anchor="middle" fill="#fff" font-family="sans-serif">›</text>${chip(40, 96, 66, '❌ Tachar')}${chip(114, 96, 72, '🎯 ¡Es esta!', '#0b4a5c', '#fff')}</svg>` },
   { t: '¡Es esta!', d: 'Cuando solo quede una (o lo tengas claro), tócala y pulsa «🎯 ¡Es esta!». Si aciertas, ¡fuegos artificiales! Si no, se tacha y pierdes puntos.', img: `<svg viewBox="0 0 220 130">${hFace(17, 82, 10, 56, false, true)}<text x="110" y="108" font-size="22" text-anchor="middle">🎉 🎯 🎉</text></svg>` },
@@ -68,7 +71,9 @@ export function mount(root, api) {
   .cfturn{border-radius:14px;padding:7px 12px;font-weight:900;text-align:center;font-size:15px}
   .cfturn.me{background:#3fae4f;color:#fff;animation:cfGlow 1.4s ease-in-out infinite alternate}.cfturn.wait{background:var(--bg2);color:var(--soft)}
   @keyframes cfGlow{to{box-shadow:0 0 0 4px #3fae4f55}}
-  .cfrow{display:flex;gap:6px}.cfrow .btn{flex:1;min-height:40px;font-size:14px}
+  .cfrow{display:flex;gap:6px}.cfrow .btn{flex:1;min-height:40px;font-size:14px}.cfrow .btn.on{background:var(--acc);color:var(--onacc)}
+  .cfhint{text-align:center;font-weight:800;font-size:13px;color:var(--soft)}
+  .cfb.multi{touch-action:pan-y}
   .cfb{width:min(620px,100%);flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cw,64px),1fr));gap:6px;align-content:start;padding:6px;background:linear-gradient(#f6ead7,#ecd9bd);border-radius:20px;box-shadow:inset 0 0 0 3px #d9bf98}
   .cfc{position:relative;aspect-ratio:4/5;border-radius:12px;overflow:hidden;background:#ddd;box-shadow:0 2px 5px #0003;cursor:pointer;transition:transform .35s,opacity .35s,filter .35s}
   .cfc img{width:100%;height:100%;object-fit:cover;display:block}
@@ -106,7 +111,7 @@ export function mount(root, api) {
   </style><div class="cf" id="cf"></div>`;
   const box = root.querySelector('#cf'), esc = api.esc, cloud = api.store.cloud;
   const WA = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>`;
-  let F = [], prog = { best: {}, n: {} }, sel = { lv: 'facil', auto: true }, G = null, tick = null, unsubs = [], tab = 0, zoom = null;
+  let F = [], prog = { best: {}, n: {} }, sel = { lv: 'facil', auto: true }, G = null, tick = null, unsubs = [], tab = 0, zoom = null, multi = false;
   const loadFaces = () => { F = (window.IQCARAS || []).map((x, i) => ({ i, img: x.i, a: parse(x.t) })); };
   loadFaces();
   (async () => { const p = await api.getProg('caras'); if (p) { prog = Object.assign({ best: {}, n: {} }, p); if (p.sel) sel = Object.assign(sel, p.sel); } if (box.querySelector('.menu')) menu(); })();
@@ -152,7 +157,7 @@ export function mount(root, api) {
 
   /* ---------- partida ---------- */
   function start(mode, extra = {}) {
-    cleanup(); api.clearReport();
+    cleanup(); api.clearReport(); multi = false;
     const lv = extra.lv || sel.lv;
     G = Object.assign({ mode, lv, L: LV[lv], ids: extra.ids || sample(lv), out: new Set(), asked: [], wrong: 0, t0: 0, secs: 0, over: false, win: false, sec: -1, rival: '', opp: null, n: 0 }, extra);
     if (mode === 'solo') G.sec = G.ids[Math.random() * G.ids.length | 0];
@@ -169,7 +174,7 @@ export function mount(root, api) {
     const cw = G.ids.length > 60 ? 54 : G.ids.length > 30 ? 62 : 74;
     box.classList.add('playing');
     box.innerHTML = `<div class="top" id="cfTop"></div><div class="cfinfo" id="cfInfo"></div>
-      <div class="cfb" style="--cw:${cw}px">${G.ids.map(i => `<div class="cfc" data-f="${i}"><img src="${F[i].img}" alt="" loading="lazy"></div>`).join('')}</div>
+      <div class="cfb ${multi ? 'multi' : ''}" style="--cw:${cw}px">${G.ids.map(i => `<div class="cfc" data-f="${i}"><img src="${F[i].img}" alt="" loading="lazy"></div>`).join('')}</div>
       <div class="cfq" id="cfQ"></div>`;
     paint();
   }
@@ -188,7 +193,8 @@ export function mount(root, api) {
     }
     if (last) info.push(`<div class="cflast ${G.justNow ? 'pop' : ''}"><span class="q">${online ? '🙋 <b>Tú</b>: ' : ''}${QL[last.q][0]}</span><span class="a ${last.a ? 'si' : 'no'}">${last.a ? '✅ Sí' : '❌ No'}</span></div>`);
     else if (!online) info.push(`<div class="cflast"><span class="q">🤔 IQMe ha escondido una cara. ¡Haz tu primera pregunta!</span></div>`);
-    info.push(`<div class="cfrow"><button class="btn ghost sm" data-a="log">📜 Preguntas</button>${online && G.sec >= 0 ? '<button class="btn ghost sm" data-a="mine">🤫 Mi cara</button>' : ''}<button class="btn ghost sm" data-a="${online ? 'quit' : 'menu'}">${online ? '🏳️ Salir' : 'Menú'}</button></div>`);
+    info.push(`<div class="cfhint">↕ Desliza para ver las ${G.ids.length} caras · ${multi ? 'arrastra el dedo de lado para tachar varias' : 'toca una para verla en grande'}</div>`);
+    info.push(`<div class="cfrow"><button class="btn ghost sm" data-a="log">📜 Preguntas</button><button class="btn ghost sm ${multi ? 'on' : ''}" data-a="multi">✂️ ${multi ? 'Tachando…' : 'Tachar varias'}</button>${online && G.sec >= 0 ? '<button class="btn ghost sm" data-a="mine">🤫 Mi cara</button>' : ''}<button class="btn ghost sm" data-a="${online ? 'quit' : 'menu'}">${online ? '🏳️ Salir' : 'Menú'}</button></div>`);
     box.querySelector('#cfInfo').innerHTML = info.join(''); G.justNow = false;
     box.querySelectorAll('.cfc').forEach(c => { const i = +c.dataset.f; c.classList.toggle('out', G.out.has(i)); c.classList.toggle('mine', i === G.sec && online); });
     const can = !G.over && (G.mode === 'solo' || myTurn()), done = new Map(G.asked.map(x => [x.q, x.a]));
@@ -314,17 +320,30 @@ export function mount(root, api) {
     if (d.lv) { sel.lv = d.lv; api.sound('tap'); return menu(); }
     if (d.tab != null) { tab = +d.tab; api.sound('tap'); return paint(); }
     if (d.q != null) return ask(+d.q);
-    if (d.f != null) { const vis = G.ids; return openZoom(vis, vis.indexOf(+d.f), true); }
+    if (d.f != null) { if (multi) return; const vis = G.ids; return openZoom(vis, vis.indexOf(+d.f), true); }
     const m = d.m, a = d.a;
     if (m === 'solo') { prog.sel = sel; api.setProg('caras', prog); start('solo'); }
     else if (m === 'new') create();
     else if (m === 'join') join();
     else if (a === 'log') showLog();
+    else if (a === 'multi') { multi = !multi; api.sound('tap'); paint(); box.querySelector('.cfb')?.classList.toggle('multi', multi); }
     else if (a === 'mine') api.modal(`<div class="cfw"><h2>🤫 Tu cara secreta</h2>${faceImg(G.sec)}<p class="note">Tu rival tiene que adivinar esta.</p><div class="acts"><button class="btn" data-close>Cerrar</button></div></div>`);
     else if (a === 'again') api.restart ? api.restart() : menu();
     else if (a === 'menu') { if (G && !G.over && G.asked.length) return api.modal(`<div style="text-align:center"><h2>¿Dejar la partida?</h2><p class="note">Si sales, no cuenta.</p><div class="acts"><button class="btn" data-close>Seguir</button><button class="btn ghost" data-close id="cfQ2">Salir</button></div></div>`), document.getElementById('cfQ2').onclick = menu; menu(); }
     else if (a === 'quit') { if (G && !G.over && G.asked.length) return api.modal(`<div style="text-align:center"><h2>¿Salir de la partida?</h2><p class="note">Si sales ahora, la partida se queda a medias.</p><div class="acts"><button class="btn" data-close>Seguir</button><button class="btn ghost" data-close id="cfQ2">Salir</button></div></div>`), document.getElementById('cfQ2').onclick = menu; menu(); }
   });
+  let drag = null;
+  const cardAt = (x, y) => document.elementFromPoint(x, y)?.closest?.('.cfc');
+  const strike = (c, act) => { if (!c || !G || G.over) return; const i = +c.dataset.f; if (act === 'out' ? G.out.has(i) : !G.out.has(i)) return; act === 'out' ? G.out.add(i) : G.out.delete(i); c.classList.toggle('out', act === 'out'); };
+  box.addEventListener('pointerdown', e => { if (!multi || !G || G.over) return; const c = e.target.closest('.cfc'); if (!c) return; drag = { x: e.clientX, y: e.clientY, c, act: G.out.has(+c.dataset.f) ? 'in' : 'out', on: false }; });
+  box.addEventListener('pointermove', e => { if (!drag) return;
+    if (!drag.on) { const dx = Math.abs(e.clientX - drag.x), dy = Math.abs(e.clientY - drag.y); if (dy > 10 && dy > dx) { drag = null; return; } if (dx > 8) { drag.on = true; strike(drag.c, drag.act); } else return; }
+    strike(cardAt(e.clientX, e.clientY), drag.act); });
+  const endDrag = e => { if (!drag) return; const d = drag; drag = null;
+    if (e.type === 'pointercancel') { if (d.on) paint(); return; }
+    if (!d.on) { const c = cardAt(e.clientX, e.clientY); if (c === d.c && Math.abs(e.clientY - d.y) < 10) { toggleOut(+c.dataset.f); } return; }
+    api.sound('tap'); paint(); };
+  box.addEventListener('pointerup', endDrag); box.addEventListener('pointercancel', endDrag);
   box.addEventListener('contextmenu', e => e.preventDefault());
   menu();
   return { busy: () => !!(G && !G.over && G.asked.length > 0), unmount() { cleanup(); } };

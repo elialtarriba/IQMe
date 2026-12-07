@@ -98,7 +98,9 @@ export function mount(root, api) {
     box.innerHTML = `<div class="menu"><div class="hero"><canvas id="mcHero"></canvas><h2>MARCIANITOS</h2></div>
       <div class="opt"><h3>🎮 ¿Quién juega?</h3><div class="seg"><button class="btn sm ${sel.mode === 'solo' ? 'on' : ''}" data-mode="solo">🧑‍🚀 Yo sola</button><button class="btn sm ${sel.mode === 'duo' ? 'on' : ''}" data-mode="duo">👯 Dos jugadores</button></div>
         ${sel.mode === 'duo' ? `<p>Los dos en este móvil: cada uno con su nave, sus botones y su marcador.</p><label class="f">Nombre del jugador 2<input class="in" id="mcP2" maxlength="14" value="${esc(sel.p2)}"></label>` : '<p>Tienes 3 vidas para llegar a la meta antes de que los marcianos aterricen.</p>'}</div>
-      <div class="opt"><h3>🎯 Meta de puntos</h3><div class="seg">${METAS.map(m => `<button class="btn sm ${sel.meta === m ? 'on' : ''}" data-meta="${m}">${m}</button>`).join('')}</div><p>${sel.mode === 'duo' ? 'Gana quien llegue antes a la meta.' : 'Llega a la meta y habrás salvado la Tierra.'}</p></div>
+      <div class="opt"><h3>🎯 Meta de puntos</h3><div class="seg">${METAS.map(m => `<button class="btn sm ${sel.meta === m ? 'on' : ''}" data-meta="${m}">${m}</button>`).join('')}<button class="btn sm ${sel.meta === 0 ? 'on' : ''}" data-meta="0">♾️ Sin fin</button></div>
+        <label class="f" style="margin:0">✏️ O escribe la meta que quieras<input class="in" id="mcMeta" type="number" inputmode="numeric" min="50" max="999999" step="50" placeholder="Por ejemplo 750" value="${sel.meta && !METAS.includes(sel.meta) ? sel.meta : ''}" style="font-size:20px;text-align:center"></label>
+        <p>${sel.meta === 0 ? (sel.mode === 'duo' ? 'Sin meta: se juega hasta que os quedéis sin vidas. Gana quien tenga más puntos.' : 'Sin meta: juegas hasta quedarte sin vidas. ¿Cuántos puntos haces?') : sel.mode === 'duo' ? `Gana quien llegue antes a ${sel.meta} puntos.` : `Llega a ${sel.meta} puntos y habrás salvado la Tierra.`}</p></div>
       <button class="btn" data-go style="min-height:58px;font-size:20px">🚀 ¡A jugar!</button>
       <div class="opt"><h3>🏆 Mis récords</h3><div class="recs"><div><b>${prog.best || 0}</b><small>mejor puntuación</small></div><div><b>${Object.values(prog.wins || {}).reduce((a, b) => a + b, 0)}</b><small>metas logradas</small></div><div><b>${prog.n || 0}</b><small>partidas</small></div></div></div></div>`;
     hero();
@@ -124,12 +126,12 @@ export function mount(root, api) {
     const cluster = p => duo
       ? `<div><div class="tag" style="--pc:${PCOL[p]}">${p ? '◆ J2' : '◆ J1'}</div><div class="cl tri">${btn(p, 'f', 'red', '<span>FUEGO</span>')}${btn(p, 'l', p ? 'pink' : 'blue', AR(0))}${btn(p, 'r', p ? 'pink' : 'blue', AR(1))}</div></div>`
       : `<div class="cl">${btn(0, 'l', 'blue', AR(0))}${btn(0, 'r', 'blue', AR(1))}</div><div class="cl">${btn(0, 'f', 'red', '<span>FUEGO</span>')}</div>`;
-    box.innerHTML = `<div class="mhud">${card(0)}<div class="md"><span>META</span><b>${sel.meta}</b><span id="mWave">Oleada 1</span><button data-a="pause">⏸</button></div>${duo ? card(1) : ''}</div>
+    box.innerHTML = `<div class="mhud">${card(0)}<div class="md"><span>META</span><b>${sel.meta || '∞'}</b><span id="mWave">Oleada 1</span><button data-a="pause">⏸</button></div>${duo ? card(1) : ''}</div>
       <div class="mstage" id="mStage"><canvas id="mCv"></canvas></div>
       <div class="mpads">${duo ? cluster(0) + cluster(1) : cluster(0)}</div>`;
     cv = box.querySelector('#mCv'); ctx = cv.getContext('2d'); size();
     const names = [api.me.name, sel.p2];
-    G = { mode: sel.mode, target: sel.meta, wave: 1, t: 0, over: false, paused: false, shake: 0, dir: 1, frame: 0, stepT: .6, stepN: 0, down: false, eb: [], pb: [], parts: [], pops: [], ufo: null, ufoT: 14 + Math.random() * 8, fireT: 2, shields: [], endT: 0,
+    G = { mode: sel.mode, target: sel.meta || Infinity, wave: 1, t: 0, over: false, paused: false, shake: 0, dir: 1, frame: 0, stepT: .6, stepN: 0, down: false, eb: [], pb: [], parts: [], pops: [], ufo: null, ufoT: 14 + Math.random() * 8, fireT: 2, shields: [], endT: 0,
       P: (duo ? [0, 1] : [0]).map(i => ({ i, name: names[i], col: PCOL[i], x: duo ? (i ? W * .7 : W * .3) : W / 2, lives: 3, score: 0, cool: 0, dead: 0, inv: 1.5, out: false, k: { l: 0, r: 0, f: 0 }, shots: 0, hits: 0 })) };
     makeSprites(); newWave(true); hud();
     let last = performance.now(); const loop = now => { const dt = Math.min(.04, (now - last) / 1000); last = now; if (!G.paused) update(dt); draw(); raf = requestAnimationFrame(loop); };
@@ -259,7 +261,7 @@ export function mount(root, api) {
     prog.n = (prog.n || 0) + 1; const prevBest = prog.best || 0, rec = !duo && me.score > prevBest; if (!duo) prog.best = Math.max(prevBest, me.score);
     if (outcome === 'win' && (why === 'meta')) { prog.wins = prog.wins || {}; prog.wins[G.target] = (prog.wins[G.target] || 0) + 1; }
     api.setProg('marcianos', prog);
-    if (me.shots >= 3 || duo) api.finish({ game: 'marcianos', mode: G.mode, target: G.target, score: me.score, score2: duo ? P[1].score : 0, opponent: duo ? P[1].name : '', outcome, why, wave: G.wave, secs: Math.round(secs), acc, lives: me.lives, record: rec, prev: prevBest });
+    if (me.shots >= 3 || duo) api.finish({ game: 'marcianos', mode: G.mode, target: G.target === Infinity ? 'sin fin' : G.target, score: me.score, score2: duo ? P[1].score : 0, opponent: duo ? P[1].name : '', outcome, why, wave: G.wave, secs: Math.round(secs), acc, lives: me.lives, record: rec, prev: prevBest });
     setTimeout(() => {
       if (outcome === 'win' || (duo && win !== -1)) { api.sound('win'); api.cheer('win', duo ? `¡Gana ${P[win].name}!` : '¡Has salvado la Tierra!'); } else if (duo) api.cheer('draw', 'Mismos puntos'); else { api.sound('lose'); api.cheer('lose', why === 'invasion' ? 'Los marcianos han aterrizado' : 'Te has quedado sin vidas'); }
       setTimeout(() => popup(win, outcome, rec, prevBest, acc), 1500);
@@ -277,7 +279,7 @@ export function mount(root, api) {
         </div>`;
     } else {
       const okm = outcome === 'win', txt = okm ? `👾 ¡He salvado la Tierra en Marcianitos de IQMe! ${me.score} puntos en ${mmss(G.t)}. ¿Te atreves? ${url}` : `👾 He hecho ${me.score} puntos en Marcianitos de IQMe. ¿Me superas? ${url}`;
-      html = `<div class="mcw"><div class="trofeo">${okm ? '🏆' : '👾'}</div><h2>${okm ? '¡Misión cumplida!' : G.why === 'invasion' ? '¡Te han invadido!' : '¡Sin vidas!'}</h2><div class="big">${me.score}</div><p style="margin:0">puntos${okm ? ` · meta ${G.target} ✅` : ` de ${G.target}`}</p>
+      html = `<div class="mcw"><div class="trofeo">${okm ? '🏆' : '👾'}</div><h2>${okm ? '¡Misión cumplida!' : G.why === 'invasion' ? '¡Te han invadido!' : '¡Sin vidas!'}</h2><div class="big">${me.score}</div><p style="margin:0">puntos${okm ? ` · meta ${G.target} ✅` : G.target === Infinity ? ' · partida sin fin' : ` de ${G.target}`}</p>
         ${rec ? `<div class="rec">🏆 ${prevBest ? `¡Nuevo récord! Antes: ${prevBest}` : '¡Tu primer récord!'}</div>` : prevBest ? `<p class="note" style="margin:4px 0">Tu récord: <b>${prevBest}</b></p>` : ''}
         <div class="st"><div><b>${mmss(G.t)}</b><small>tiempo</small></div><div><b>${G.wave}</b><small>oleada</small></div><div><b>${acc}%</b><small>puntería</small></div></div>
         <div class="acts"><a class="share" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${WA}Enviar por WhatsApp</a></div>
@@ -297,12 +299,14 @@ export function mount(root, api) {
   const rel = e => { const b = e.target.closest?.('.ab'); if (b) press(b, false); };
   box.addEventListener('pointerup', rel); box.addEventListener('pointercancel', rel); box.addEventListener('lostpointercapture', rel);
   box.addEventListener('contextmenu', e => e.preventDefault());
+  box.addEventListener('change', e => { if (e.target.id !== 'mcMeta') return; const v = Math.round(+e.target.value); if (v >= 50) { sel.meta = Math.min(999999, v); prog.sel = sel; api.setProg('marcianos', prog); menu(); } else if (e.target.value) api.toast('La meta tiene que ser de 50 puntos o más'); });
   const KEYS = { ArrowLeft: [0, 'l'], ArrowRight: [0, 'r'], ' ': [0, 'f'], ArrowUp: [0, 'f'], a: [1, 'l'], d: [1, 'r'], w: [1, 'f'], A: [1, 'l'], D: [1, 'r'], W: [1, 'f'] };
   const key = on => e => { const m = KEYS[e.key]; if (!m || !G) return; e.preventDefault(); const i = G.P.length > 1 ? m[0] : 0; const el = box.querySelector(`.ab[data-p="${i}"][data-k="${m[1]}"]`); if (el) press(el, on); };
   const kd = key(true), ku = key(false); addEventListener('keydown', kd); addEventListener('keyup', ku);
   box.addEventListener('click', e => {
     const t = e.target.closest('[data-mode],[data-meta],[data-go],[data-a]'); if (!t) return;
     const p2 = box.querySelector('#mcP2'); if (p2) sel.p2 = p2.value.trim().slice(0, 14) || 'Jugador 2';
+    const cm = box.querySelector('#mcMeta'); if (cm && cm.value && !t.dataset.meta) { const v = Math.round(+cm.value); if (v >= 50) sel.meta = Math.min(999999, v); }
     if (t.dataset.mode) { sel.mode = t.dataset.mode; api.sound('tap'); menu(); }
     else if (t.dataset.meta) { sel.meta = +t.dataset.meta; api.sound('tap'); menu(); }
     else if ('go' in t.dataset) { api.sound('star'); A(); start(); }

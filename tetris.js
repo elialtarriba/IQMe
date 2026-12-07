@@ -1,5 +1,5 @@
-// IQMe · TETRIS: encaja las piezas que caen y aguanta todo lo que puedas
-const COL = ['turquesa', 'amarillo', 'morado', 'verde', 'rojo', 'azul', 'naranja'];
+// IQMe · IQPLACE: encaja las piezas que caen y aguanta todo lo que puedas
+const COL = ['naranja', 'verde', 'rojo', 'amarillo', 'azul', 'turquesa', 'morado']; // colores propios de IQMe para cada forma
 const SHAPES = [ // I O T S Z J L
   [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
   [[1, 1], [1, 1]],
@@ -18,7 +18,7 @@ const TIERS = [
 const fmt = s => { s = Math.floor(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const blk = (k, x, y, s) => `<image href="${IQI(`bloque-${k}.webp`)}" x="${x}" y="${y}" width="${s}" height="${s}"/>`;
 const piece = (i, x, y, s) => SHAPES[i].flatMap((row, r) => row.map((v, c) => v ? blk(COL[i], x + c * s, y + r * s, s) : '')).join('');
-export const HELP = { title: 'Tetris', steps: [
+export const HELP = { title: 'IQPlace', steps: [
   { t: 'Completa filas', d: 'Las piezas caen solas. Cuando llenas una fila entera, desaparece y sumas puntos.', pic: 'icono-tetris.webp' },
   { t: 'Mueve y gira', d: 'Usa los botones ◀ ▶ para moverla, ⟳ para girarla y ▼ para bajarla. También puedes deslizar el dedo sobre el tablero y tocarlo para girar.', img: `<svg viewBox="0 0 220 130">${piece(2, 70, 14, 26)}${piece(0, 10, 92, 26)}${piece(1, 124, 66, 26)}<path d="M160 30q30 10 20 40" fill="none" stroke="#e8833a" stroke-width="3" stroke-dasharray="6 4"/></svg>` },
   { t: 'Aguanta todo lo que puedas', d: 'Cada vez va más rápido. Si las piezas llegan arriba, se acaba. El reloj cuenta cuánto duras.', img: `<svg viewBox="0 0 220 130"><rect x="60" y="6" width="100" height="118" rx="10" fill="#fff6e6" stroke="#d9bf93" stroke-width="3"/>${[0, 1, 2, 3].map(c => blk(COL[c + 2], 62 + c * 24, 98, 24)).join('')}${blk('rojo', 62, 74, 24)}<text x="110" y="52" text-anchor="middle" font-size="26" font-weight="800" fill="#e8833a">⏱ 3:25</text></svg>` },
@@ -189,7 +189,7 @@ export function mount(root, api) {
   function history(k = TIERS[0].k) {
     const df = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     const h = (prog.hist || []).filter(r => r.lv === k).sort((a, b) => b.secs - a.secs);
-    api.modal(`<h2>🏆 Mis tiempos · Tetris</h2><div class="ttabs">${TIERS.map(t => `<button class="btn sm ${t.k === k ? '' : 'ghost'}" data-th="${t.k}">${t.t}</button>`).join('')}</div>
+    api.modal(`<h2>🏆 Mis tiempos · IQPlace</h2><div class="ttabs">${TIERS.map(t => `<button class="btn sm ${t.k === k ? '' : 'ghost'}" data-th="${t.k}">${t.t}</button>`).join('')}</div>
       ${h.length ? `<div class="hist">${h.slice(0, 30).map((r, i) => `<div class="${i ? '' : 'top1'}"><i>${['🥇', '🥈', '🥉'][i] || i + 1}</i><span><b>${fmt(r.secs)} aguantando</b><small>${df.format(new Date(r.at))} · ${r.lines} filas</small></span><strong>${r.score}</strong></div>`).join('')}</div>` : '<p>Todavía no has jugado en este nivel.</p>'}<div class="acts"><button class="btn" data-close>Cerrar</button></div>`);
     document.querySelectorAll('[data-th]').forEach(b => b.onclick = () => history(b.dataset.th));
   }

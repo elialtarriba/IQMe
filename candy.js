@@ -1,4 +1,4 @@
-// IQMe · CANDY CRASH: junta caramelos iguales en raya antes de que se acabe el tiempo
+// IQMe · DESESTRESANTE: junta caramelos iguales en raya antes de que se acabe el tiempo
 const N = 8, MIN = 3;
 const KINDS = ['rojo', 'amarillo', 'verde', 'morado', 'naranja', 'azul'];
 const NAMES = { rojo: 'gominola roja', amarillo: 'gema de limón', verde: 'tira de menta', morado: 'cubito de mora', naranja: 'gema de naranja', azul: 'cubito de arándano' };
@@ -11,7 +11,7 @@ const TIMES = [1, 2, 3, 5];
 const fmt = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const cimg = (k, x, y, s) => `<image href="${IQI(`dulce-${k}.webp`)}" x="${x}" y="${y}" width="${s}" height="${s}"/>`;
 const tile = (x, y, s) => `<rect x="${x + 1}" y="${y + 1}" width="${s - 2}" height="${s - 2}" rx="7" fill="#fff4df" stroke="#d9bf93" stroke-width="2"/>`;
-export const HELP = { title: 'Candy Crash', steps: [
+export const HELP = { title: 'Desestresante', steps: [
   { t: 'Junta caramelos iguales', d: `Cambia de sitio dos caramelos que estén al lado para hacer una raya de ${MIN} o más iguales. ¡Brillan y desaparecen!`, pic: 'icono-candy.webp' },
   { t: 'Desliza o toca', d: 'Arrastra un caramelo hacia su vecino, o toca uno y después el de al lado. Si no hace raya, vuelven a su sitio.', img: `<svg viewBox="0 0 220 130">${[0, 1, 2, 3].map(i => tile(30 + i * 40, 45, 40)).join('')}${cimg('rojo', 32, 47, 36)}${cimg('rojo', 72, 47, 36)}${cimg('verde', 112, 47, 36)}${cimg('rojo', 152, 47, 36)}<path d="M168 40q-20-28-40 0" fill="none" stroke="#e8833a" stroke-width="3" stroke-dasharray="6 4"/></svg>` },
   { t: 'Suma puntos contra el reloj', d: 'Antes de empezar eliges nivel y tiempo. Con 4 o 5 en raya, y con las cadenas que caen solas, sumas muchos más puntos.', img: `<svg viewBox="0 0 220 130"><text x="110" y="58" text-anchor="middle" font-size="34" font-weight="800" fill="#e8833a">⏱ 1:30</text><text x="110" y="100" text-anchor="middle" font-size="28" font-weight="800" fill="#7c5cff">★ 1.250</text></svg>` },
@@ -224,7 +224,7 @@ export function mount(root, api) {
   function history(k = tier.k) {
     const df = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     const h = (prog.hist || []).filter(r => r.lv === k).sort((a, b) => b.pts - a.pts);
-    api.modal(`<h2>🏆 Mis puntos · Candy Crash</h2><div class="cytabs">${TIERS.map(t => `<button class="btn sm ${t.k === k ? '' : 'ghost'}" data-ch="${t.k}">${t.t}</button>`).join('')}</div>
+    api.modal(`<h2>🏆 Mis puntos · Desestresante</h2><div class="cytabs">${TIERS.map(t => `<button class="btn sm ${t.k === k ? '' : 'ghost'}" data-ch="${t.k}">${t.t}</button>`).join('')}</div>
       ${h.length ? `<div class="hist">${h.slice(0, 30).map((r, i) => `<div class="${i ? '' : 'top1'}"><i>${['🥇', '🥈', '🥉'][i] || i + 1}</i><span><b>${r.pts.toLocaleString('es-ES')} puntos</b><small>${df.format(new Date(r.at))} · ${r.mins} min · ${r.moves} jugadas</small></span><strong>${r.mins}′</strong></div>`).join('')}</div>` : '<p>Todavía no has jugado en este nivel.</p>'}<div class="acts"><button class="btn" data-close>Cerrar</button></div>`);
     document.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => history(b.dataset.ch));
   }

@@ -239,7 +239,7 @@ function puzle(r, name) {
 }
 
 function marcianos(r, name) {
-  const chips = [`Meta ${r.target}`, `${r.score} puntos`, `Oleada ${r.wave}`, `Puntería ${r.acc}%`, `Tiempo: ${mmss(r.secs)}`]; if (r.opponent) chips.push(`${r.opponent}: ${r.score2}`);
+  const chips = [r.target === 'sin fin' ? 'Partida sin fin' : `Meta ${r.target}`, `${r.score} puntos`, `Oleada ${r.wave}`, `Puntería ${r.acc}%`, `Tiempo: ${mmss(r.secs)}`]; if (r.opponent) chips.push(`${r.opponent}: ${r.score2}`);
   let verdict, text, smile;
   if (r.mode === 'duo') {
     if (r.outcome === 'win') { verdict = pick(['Pistolera galáctica', 'Defensora de la Tierra']); text = `${name}, has ganado a ${r.opponent} por ${r.score} a ${r.score2}. Disparar, esquivar y vigilar el marcador del otro a la vez pide atención dividida, y hoy la tenías afinada. Lo que no gusta oír: a veces disparas por disparar y te quedas sin balas en el momento clave.`; smile = pick(['Lo bueno: los marcianos ya han puesto tu foto en su lista de más buscadas. 👾', 'Lo bueno: reflejos y risas a la vez: la mejor combinación. 😄']); }
@@ -251,7 +251,7 @@ function marcianos(r, name) {
     smile = pick(['Lo bueno: la Tierra te debe una. Y IQMe también. 🌍', 'Lo bueno: este tipo de juegos entrena la velocidad de reacción. Hoy, sobresaliente. ⚡']);
   } else {
     verdict = r.why === 'invasion' ? pick(['Los marcianos han aterrizado', 'Demasiados a la vez']) : pick(['Sin vidas, pero con ganas', 'Valiente, pero expuesta']);
-    text = `Has hecho ${r.score} puntos de ${r.target} y has llegado a la oleada ${r.wave}. ${r.why === 'invasion' ? 'Los marcianos han bajado hasta abajo: conviene limpiar primero las columnas de los lados para que tarden más en bajar.' : 'Te han dado demasiadas veces: los escudos verdes están para esconderse detrás.'} Lo que no gusta oír: disparar sin parar no siempre es la mejor estrategia.`;
+    text = `Has hecho ${r.score} puntos${r.target === 'sin fin' ? '' : ` de ${r.target}`} y has llegado a la oleada ${r.wave}. ${r.why === 'invasion' ? 'Los marcianos han bajado hasta abajo: conviene limpiar primero las columnas de los lados para que tarden más en bajar.' : 'Te han dado demasiadas veces: los escudos verdes están para esconderse detrás.'} Lo que no gusta oír: disparar sin parar no siempre es la mejor estrategia.`;
     smile = pick(['Lo bueno: perder en los marcianitos es una tradición desde los años 80. Estás en buena compañía. 👾', 'Lo bueno: cada partida tus reflejos van un poquito más finos. 💪']);
   }
   return { title: 'Marcianitos', verdict, text, smile, chips };
@@ -273,6 +273,71 @@ function sopa(r, name) {
   return { title: 'Sopa de letras · ' + r.tema, verdict, text, smile, chips };
 }
 
+function caras(r, name) {
+  const ideal = Math.max(1, Math.ceil(Math.log2(r.faces || 20)));
+  const chips = [r.level, `${r.qs} pregunta${r.qs === 1 ? '' : 's'}`, `${r.faces} caras`]; if (r.wrong) chips.push(`${r.wrong} fallo${r.wrong > 1 ? 's' : ''}`); if (r.pts) chips.push(`${r.pts} puntos`); if (r.opponent) chips.push(`${r.opponent}: ${r.rqs} preguntas`);
+  let verdict, text, smile;
+  if (r.outcome === 'win') {
+    const top = r.qs <= ideal + 1 && !r.wrong;
+    verdict = top ? pick(['Ojo de detective', 'Preguntas de experta', 'Mente de investigadora']) : pick(['La encontraste', 'Caso resuelto']);
+    text = `${name}, ${r.opponent ? `has adivinado la cara de ${r.opponent} antes que nadie` : 'has encontrado la cara escondida'} con ${r.qs} pregunta${r.qs === 1 ? '' : 's'}${r.wrong ? ` y ${r.wrong} fallo${r.wrong > 1 ? 's' : ''}` : ' y sin fallar'}. Con ${r.faces} caras, una mente perfectamente lógica lo lograría en unas ${ideal} preguntas: las mejores son las que parten el grupo por la mitad. Este juego entrena la observación de detalles, la categorización y el razonamiento por hipótesis. ${r.record ? '¡Y es tu récord! ' : ''}Lo que no gusta oír: ${top ? 'hoy has preguntado con mucha cabeza; el reto ahora es hacerlo igual de bien en Difícil.' : 'algunas preguntas descartaban muy pocas caras. Antes de preguntar, cuenta a ojo cuántas dirían «sí»: si son la mitad, ¡pregunta ganadora!'}`;
+    smile = pick(['Lo bueno: reconocer caras es una de las cosas más complejas que hace el cerebro, y hoy lo has puesto a tope. 🧠', 'Lo bueno: ni Sherlock Holmes con su lupa lo habría hecho mejor. 🔎']);
+  } else {
+    verdict = pick(['Te ganaron por poco', 'Casi la tenías']);
+    text = `${r.opponent || 'Tu rival'} ha adivinado tu cara antes (${r.rqs} preguntas). Tú llevabas ${r.qs}. Truco de psicóloga: no preguntes por rasgos muy raros (casi siempre salen «no» y tachas poquitas caras); empieza por cosas que tengan la mitad, como hombre/mujer o el color del pelo.`;
+    smile = pick(['Lo bueno: has estado mirando caras con atención, y eso entrena la memoria visual. 👀', 'Lo bueno: la revancha está a un botón. 🔁']);
+  }
+  return { title: 'IQCaras · ' + r.level, verdict, text, smile, chips };
+}
+
+function mastermind(r, name) {
+  const chips = [r.level, `${r.tries} de ${r.max} intentos`, `Tiempo: ${mmss(r.secs)}`]; if (r.opponent) chips.push(`${r.opponent}: ${r.rtries} intentos`);
+  let verdict, text, smile;
+  if (r.outcome === 'win') {
+    const top = r.tries <= (r.max <= 10 ? 5 : 7);
+    verdict = top ? pick(['Mente de detective', 'Deducción de manual', 'Descifradora de códigos']) : pick(['Paciencia y lógica', 'Llegaste a la verdad']);
+    text = `${name}, ${r.opponent ? `has descubierto el código antes que ${r.opponent}: ` : 'has descubierto el código '}en ${r.tries} intentos y ${mmss(r.secs)}. IQMint es lógica pura: cada pista descarta posibilidades y hay que recordar lo que ya sabes de los intentos anteriores (memoria de trabajo) para no repetir errores. ${r.record ? '¡Y es tu récord! ' : ''}Lo que no gusta oír: ${top ? 'cuando lo ves claro, a veces te lanzas sin comprobar que tu intento encaja con todas las pistas anteriores.' : 'algún intento no aprovechaba lo que ya sabías: antes de probar, comprueba que encaja con todas las pistas.'}`;
+    smile = pick(['Lo bueno: hoy has pensado como una espía descifrando mensajes secretos. 🕵️‍♀️', 'Lo bueno: este juego entrena el razonamiento deductivo. Sherlock estaría orgulloso. 🔎']);
+  } else if (r.outcome === 'draw') { verdict = 'Código blindado'; text = `Ni tú ni ${r.opponent} lo habéis descubierto. Pasa: algunos códigos son muy traicioneros.`; smile = 'Lo bueno: un empate no le duele a nadie. 🤝'; }
+  else {
+    verdict = r.opponent ? pick(['Te ganó por la mano', 'Un pelín más lenta']) : pick(['El código se resistió', 'Casi lo tenías']);
+    text = r.opponent ? `${r.opponent} ha descubierto el código antes (${r.rtries} intentos). Tú llevabas ${r.tries}. Truco: cambia pocos colores de un intento a otro; así sabes qué ha provocado cada cambio en las pistas.` : `Se acabaron los ${r.max} intentos. IQMint premia cambiar poco cada vez: si cambias un solo color y la pista cambia, ya sabes algo seguro. Lo que no gusta oír: probar a lo loco gasta intentos.`;
+    smile = pick(['Lo bueno: el código de hoy era duro, y tu cerebro ha hecho gimnasia igualmente. 💪', 'Lo bueno: la próxima vez sabrás qué no hacer. Eso también es aprender. 🧠']);
+  }
+  return { title: 'IQMint · ' + r.level, verdict, text, smile, chips };
+}
+
+function comecocos(r, name) {
+  const chips = [`${r.score} puntos`, `Nivel ${r.level}`, `Tiempo: ${mmss(r.secs)}`, `${r.cats} gatitos pillados`]; if (r.opponent) chips.push(`${r.opponent}: ${r.score2}`);
+  let verdict, text, smile;
+  if (r.mode === 'duo') {
+    if (r.outcome === 'win') { verdict = pick(['Reina del laberinto', 'Pajarito veloz']); text = `${name}, has ganado a ${r.opponent} por ${r.score} a ${r.score2}. En IQbirds hay que planificar la ruta, vigilar a los gatitos y decidir rápido en cada cruce: atención dividida y orientación espacial a la vez. Lo que no gusta oír: por ir a por las pipas del otro, a veces te metes en pasillos sin salida.`; smile = pick(['Lo bueno: hoy los gatitos se han quedado con hambre. 🐦', 'Lo bueno: reflejos, risas y victoria. Combinación perfecta. 🏆']); }
+    else if (r.outcome === 'draw') { verdict = 'Empate de altura'; text = `${r.score} a ${r.score2}: empate en el laberinto.`; smile = 'Lo bueno: nadie se va a casa enfadado. 🤝'; }
+    else { verdict = pick(['Te faltaron pipas', 'Hoy ganaban los gatitos']); text = `Esta vez ${r.opponent} ha hecho más puntos (${r.score2} a ${r.score}). Truco: las estrellas valen mucho más si te comes a los gatitos asustados justo después.`; smile = pick(['Lo bueno: la revancha está a un botón. 💪', 'Lo bueno: perder en IQbirds es de lo más sano que hay. 😄']); }
+  } else {
+    const bien = r.level >= 3 || r.score >= 3000;
+    verdict = bien ? pick(['Navegante experta', 'Mapa mental de lujo', 'Escapista profesional']) : pick(['Aprendiz de laberintos', 'Los gatitos iban rápidos']);
+    text = `${name}, has hecho ${r.score} puntos y has llegado al nivel ${r.level}${r.cats ? `, pillando ${r.cats} gatito${r.cats > 1 ? 's' : ''}` : ''}. Moverte por un laberinto mientras te persiguen entrena la orientación espacial, la planificación y la velocidad de decisión. ${r.record ? '¡Y es tu récord! ' : ''}Lo que no gusta oír: ${bien ? 'cuando vas bien, te confías y entras en pasillos sin salida.' : 'conviene guardar las estrellas para cuando los gatitos estén cerca.'}`;
+    smile = pick(['Lo bueno: el pajarito ha comido bien hoy. 🐦', 'Lo bueno: este juego es un clásico de los 80 reinventado. Estás en buena compañía. 👾']);
+  }
+  return { title: 'IQbirds', verdict, text, smile, chips };
+}
+
+function cartas(r, name) {
+  const chips = [`${r.players} jugadores`, r.outcome === 'win' ? '¡Ganada!' : `Ganó ${r.winner}`, `${r.turns} jugadas`]; if (r.calls) chips.push(`${r.calls} «¡IQMe!» a tiempo`); if (r.pens) chips.push(`${r.pens} castigo${r.pens > 1 ? 's' : ''}`);
+  let verdict, text, smile;
+  if (r.outcome === 'win') {
+    verdict = pick(['Estratega de cartas', 'Mano de hierro', 'Reina de la baraja']);
+    text = `${name}, te has quedado sin cartas antes que nadie. En este juego hay que vigilar el color y el número de arriba, recordar quién tiene pocas cartas y guardar los comodines para el momento justo: atención, memoria de trabajo y un poco de picardía. ${r.pens ? 'Eso sí, se te olvidó decir «¡IQMe!» alguna vez. ' : ''}Lo que no gusta oír: tirar los +2 y +4 en cuanto puedes no siempre es lo más listo; a veces conviene guardarlos.`;
+    smile = pick(['Lo bueno: hoy la suerte y la cabeza han ido de la mano. 🃏', 'Lo bueno: ganar a las cartas siempre alegra el día. 🏆']);
+  } else {
+    verdict = pick(['La baraja no ayudó', 'Otra mano será']);
+    text = `Esta vez ha ganado ${r.winner} y a ti te quedaban ${r.left} carta${r.left === 1 ? '' : 's'}. ${r.pens ? `Ojo: ${r.pens} vez${r.pens > 1 ? 'es' : ''} se te olvidó decir «¡IQMe!» y robaste 2. ` : ''}Truco: cuando alguien tenga una o dos cartas, cámbiale el color o hazle robar.`;
+    smile = pick(['Lo bueno: en las cartas también cuenta la suerte, así que no todo es culpa tuya. 😄', 'Lo bueno: la revancha está a un botón. 💪']);
+  }
+  return { title: 'IQMe · cartas', verdict, text, smile, chips };
+}
+
 function tetris(r, name) {
   const chips = [r.level, `Aguantas ${mmss(r.secs)}`, `${r.lines} filas`, `${r.score} puntos`]; if (r.tetris) chips.push(`${r.tetris} de cuatro filas`);
   const rate = r.pieces ? r.lines / r.pieces : 0; let verdict, text, smile;
@@ -283,9 +348,9 @@ function tetris(r, name) {
   } else {
     verdict = rate > .35 ? pick(['Ordenada, pero con prisa', 'Buena base, falta paciencia']) : pick(['Las piezas mandaban hoy', 'Torre demasiado alta']);
     text = `Has aguantado ${mmss(r.secs)} y has completado ${r.lines} filas${r.prev ? `; tu récord sigue en ${mmss(r.prev)}` : ''}. ${rate > .35 ? 'Colocas bien, pero cuando acelera te cuesta mantener el tablero plano.' : 'Se te han ido quedando huecos debajo, y eso hace crecer la torre sin darte cuenta.'} Lo que no gusta oír: mirar la pieza «Siguiente» antes de colocar la actual te salvaría muchas partidas.`;
-    smile = pick(['Lo bueno: perder al Tetris es parte del juego; hasta los campeones acaban perdiendo siempre. 😄', 'Lo bueno: tu récord sigue ahí esperándote. La próxima, un poquito más. 💪']);
+    smile = pick(['Lo bueno: perder en IQPlace es parte del juego; hasta los campeones acaban perdiendo siempre. 😄', 'Lo bueno: tu récord sigue ahí esperándote. La próxima, un poquito más. 💪']);
   }
-  return { title: 'Tetris · ' + r.level, verdict, text, smile, chips };
+  return { title: 'IQPlace · ' + r.level, verdict, text, smile, chips };
 }
 
 function candy(r, name) {
@@ -300,7 +365,7 @@ function candy(r, name) {
     text = `Has sumado ${r.pts} puntos con ${r.moves} jugadas${r.bad ? ` y ${r.bad} intentos que no hacían raya` : ''}. ${r.moves / Math.max(1, r.mins) > 12 ? 'Juegas rápido, que da muchos puntos pequeños.' : 'Te tomas tu tiempo para cada jugada.'} Lo que no gusta oír: mirar la parte de abajo del tablero da más cadenas, porque lo que cae de arriba hace raya solo.`;
     smile = pick(['Lo bueno: es una forma muy dulce de entrenar la atención. Y sin calorías. 😉', 'Lo bueno: la próxima vez ya sabes el truco de jugar abajo. ¡A por el récord! 🏆']);
   }
-  return { title: 'Candy Crash · ' + r.level, verdict, text, smile, chips };
+  return { title: 'Desestresante · ' + r.level, verdict, text, smile, chips };
 }
 
 function ingenio(r, name) {
@@ -364,6 +429,9 @@ const MET = {
   candy: [{ f: r => r.pts, low: 0, n: 'puntos', same: (a, b) => a.level === b.level }],
   crucigrama: [{ f: r => r.secs, low: 1, t: 1, same: (a, b) => a.level === b.level }, { f: r => r.errs, low: 1, n: 'fallos', same: (a, b) => a.level === b.level }],
   puzle: [{ f: r => r.secs, low: 1, t: 1, same: (a, b) => a.lv === b.lv && a.mode === 'solo' && b.mode === 'solo' }, { f: r => r.moves, low: 1, n: 'movimientos', same: (a, b) => a.lv === b.lv && a.mode === 'solo' && b.mode === 'solo' }],
+  comecocos: [{ f: r => r.score, low: 0, n: 'puntos', same: (a, b) => a.mode === b.mode }],
+  caras: [{ f: r => r.pts, low: 0, n: 'puntos', same: (a, b) => a.lv === b.lv && a.mode === 'solo' && b.mode === 'solo' }],
+  mastermind: [{ f: r => r.tries, low: 1, n: 'intentos', same: (a, b) => a.lv === b.lv && a.mode === 'solo' && b.mode === 'solo' }],
   sopa: [{ f: r => r.secs, low: 1, t: 1, same: (a, b) => a.lv === b.lv && a.mode === 'solo' && b.mode === 'solo' }],
   marcianos: [{ f: r => r.score, low: 0, n: 'puntos', same: (a, b) => a.mode === b.mode }, { f: r => r.acc, low: 0, pc: 1, lbl: 'Puntería', same: (a, b) => a.mode === b.mode }],
 };
@@ -404,6 +472,7 @@ const DUR = [
 ];
 // cierres extra por juego (se mezclan con los de siempre)
 const GS = {
+  caras: ['Lo bueno: el cerebro tiene una zona dedicada solo a reconocer caras. Hoy le has dado trabajo del bueno. 🙂', 'Lo bueno: después de esto, ya nadie se te escapa en una foto de grupo. 📸'],
   park: ['Lo bueno: si algún día aparcas en el centro a la primera, ya sabes a quién dar las gracias. 🚗', 'Lo bueno: el coche rojo te manda saludos desde la libertad. 🟥', 'Lo bueno: cada atasco resuelto es un gramo menos de estrés en la vida real. Bueno, casi. 😄', 'Lo bueno: tu planificación espacial está en forma. Los guardias urbanos te quieren fichar. 👮', 'Lo bueno: hoy has desatascado más que el fontanero del barrio. 🔧'],
   c4: ['Lo bueno: cuatro en raya entrena justo lo que usamos para no meter la pata en la vida: mirar lo que hace el otro. 👀', 'Lo bueno: las fichas ya te tienen respeto. Se nota cómo caen. 🔴🟡', 'Lo bueno: anticipar jugadas es gimnasia pura para el lóbulo frontal. Hoy has sudado. 💪', 'Lo bueno: la próxima partida empieza con el marcador a cero y tu experiencia a tope. 🎯'],
   stroop: ['Lo bueno: este juego engaña al cerebro a propósito. Que lo sigas intentando ya es de nota. 🎨', 'Lo bueno: la atención selectiva se entrena así, con colores tramposos. 🌈', 'Lo bueno: si un día un semáforo te pone «ROJO» en verde, tú ni te inmutas. 🚦'],
@@ -414,14 +483,14 @@ const GS = {
   pelotas: ['Lo bueno: ordenar colores entrena la planificación… y relaja más que ordenar el cajón de los calcetines. 🧦', 'Lo bueno: cada tubo ordenado es una pequeña victoria sobre el caos. 🧪', 'Lo bueno: tienes el don de poner orden. Tu casa lo agradece. 🏠'],
   solitario: ['Lo bueno: el solitario es la paciencia hecha cartas. Y tú tienes de sobra. ♠️', 'Lo bueno: los reyes ya te hacen reverencias. 👑', 'Lo bueno: jugar sola y pasarlo bien es una habilidad de vida muy infravalorada. 🃏'],
   parchis: ['Lo bueno: el parchís entrena la paciencia, la estrategia… y el arte de comer sin remordimientos. 🎲', 'Lo bueno: tus fichas conocen el camino a casa mejor que un GPS. 🏠', 'Lo bueno: aquí se come, se cuenta veinte y se ríe. Medicina pura. 😄'],
-  tetris: ['Lo bueno: el Tetris entrena la visión espacial. La próxima maleta la haces en un minuto. 🧳', 'Lo bueno: las piezas caen y tú no pierdes la calma. Eso es de nota. 🧱', 'Lo bueno: hacer líneas es lo más parecido a vaciar la bandeja de entrada. Satisfacción pura. ✅'],
+  tetris: ['Lo bueno: encajar piezas entrena la visión espacial. La próxima maleta la haces en un minuto. 🧳', 'Lo bueno: las piezas caen y tú no pierdes la calma. Eso es de nota. 🧱', 'Lo bueno: hacer líneas es lo más parecido a vaciar la bandeja de entrada. Satisfacción pura. ✅'],
   candy: ['Lo bueno: tanto caramelo y cero calorías. Esto sí que es un buen plan. 🍬', 'Lo bueno: ver combinaciones rápido es atención visual de primera. 👀', 'Lo bueno: tu dentista estaría orgulloso: dulces solo en pantalla. 🦷'],
   crucigrama: ['Lo bueno: cada palabra encontrada es un cajón de la memoria bien engrasado. 📚', 'Lo bueno: tu diccionario interior está más actualizado que el de la RAE. ✏️', 'Lo bueno: los crucigramas son el café de las neuronas. ☕'],
   puzle: ['Lo bueno: el puzle deslizante es de los juegos más antiguos de ingenio: ya volvía locos a los abuelos en 1880. 🧩', 'Lo bueno: cada pieza en su sitio es un pequeño subidón de satisfacción. ✅'],
   marcianos: ['Lo bueno: los marcianitos son el gimnasio de los reflejos desde 1978. 👾', 'Lo bueno: hoy has defendido el planeta sin salir del sofá. 🌍'],
   ingenio: ['Lo bueno: buscar la pieza que falta es justo lo que hacemos cada día con los problemas. 🧩', 'Lo bueno: tu cabeza ha hecho flexiones de lógica. 💪'],
 };
-const RES = { sopa: r => r.mode === 'solo' ? null : r.outcome, puzle: r => r.mode === 'solo' ? null : r.outcome, marcianos: r => r.outcome, c4: r => r.outcome, oca: r => r.outcome, parejas: r => r.outcome, parchis: r => r.outcome, solitario: r => (r.won ? 'win' : 'lose') };
+const RES = { caras: r => r.outcome, cartas: r => r.outcome, comecocos: r => r.mode === 'duo' ? r.outcome : null, mastermind: r => r.outcome, sopa: r => r.mode === 'solo' ? null : r.outcome, puzle: r => r.mode === 'solo' ? null : r.outcome, marcianos: r => r.outcome, c4: r => r.outcome, oca: r => r.outcome, parejas: r => r.outcome, parchis: r => r.outcome, solitario: r => (r.won ? 'win' : 'lose') };
 
 // guarda la partida para la próxima comparación y calcula el contexto
 function contexto(r, me) {
@@ -462,12 +531,211 @@ function spice(r, ctx) {
   return out;
 }
 
+
+/* ===================== MÁS VARIEDAD: observaciones a partir de lo que ha pasado en la partida ===================== */
+const P = a => pickFresh(a.filter(Boolean));
+const n0 = v => Math.round(+v || 0);
+const pl = (n, a, b) => `${n} ${n === 1 ? a : (b || a + 's')}`;
+// en qué franja ha ido la partida: top (muy bien) · mid (normal) · low (regular)
+const BAND = {
+  pelotas: r => { const m = r.moves / Math.max(1, r.kinds); return m <= 6 && r.bad <= 2 ? 'top' : m > 10 || r.bad > 8 ? 'low' : 'mid'; },
+  park: r => r.stars >= 3 ? 'top' : r.stars <= 1 ? 'low' : 'mid',
+  c4: r => r.outcome === 'win' ? (r.missedBlocks ? 'mid' : 'top') : r.outcome === 'draw' ? 'mid' : 'low',
+  stroop: r => r.acc >= 95 && r.mean < 950 ? 'top' : r.acc < 80 ? 'low' : 'mid',
+  reflex: r => r.avg < 300 ? 'top' : r.avg > 420 ? 'low' : 'mid',
+  oca: r => r.outcome === 'win' ? 'top' : 'mid',
+  parejas: r => { const e = r.pairs / Math.max(1, r.tries); return r.outcome === 'win' || e >= .5 ? 'top' : e < .3 ? 'low' : 'mid'; },
+  sudoku: r => !r.errs && !r.hints ? 'top' : r.errs + r.hints > 5 ? 'low' : 'mid',
+  solitario: r => r.won ? (r.undos + r.hints <= 3 ? 'top' : 'mid') : 'low',
+  parchis: r => r.outcome === 'win' ? 'top' : 'mid',
+  puzle: r => r.outcome === 'lose' ? 'low' : r.outcome === 'win' ? 'top' : 'mid',
+  marcianos: r => r.outcome === 'win' || r.acc >= 60 ? 'top' : r.acc < 30 ? 'low' : 'mid',
+  sopa: r => r.outcome === 'lose' ? 'low' : !r.hints && !r.misses ? 'top' : 'mid',
+  caras: r => r.outcome !== 'win' ? 'low' : r.qs <= Math.ceil(Math.log2(r.faces || 20)) + 1 && !r.wrong ? 'top' : 'mid',
+  mastermind: r => r.outcome === 'win' ? (r.tries <= r.max / 2 ? 'top' : 'mid') : 'low',
+  comecocos: r => r.outcome === 'win' || r.level >= 3 ? 'top' : r.score < 300 ? 'low' : 'mid',
+  cartas: r => r.outcome === 'win' ? 'top' : r.left <= 2 ? 'mid' : 'low',
+  tetris: r => r.lines >= 30 || r.tetris >= 2 ? 'top' : r.lines < 8 ? 'low' : 'mid',
+  candy: r => r.five || r.chain >= 4 ? 'top' : r.bad > r.moves / 3 ? 'low' : 'mid',
+  ingenio: r => { const p = r.aciertos / Math.max(1, r.hechas); return p >= .8 ? 'top' : p < .5 ? 'low' : 'mid'; },
+  crucigrama: r => !r.errs && !r.hints ? 'top' : r.errs + r.hints > 6 ? 'low' : 'mid',
+};
+
+// frases que hablan de LO QUE HA PASADO (números reales de la partida)
+const OBS = {
+  pelotas: r => { const o = [], mN = r.moves / Math.max(1, r.kinds), mpk = mN.toFixed(1).replace('.', ','), sec = r.secs / Math.max(1, r.moves);
+    o.push(P([`${r.moves} movimientos para ${r.kinds} deportes: sale a ${mpk} por deporte. ${mN <= 6 ? 'Eso es eficiencia de las que no se enseñan en la universidad.' : mN <= 9 ? 'Correcto, sin despilfarro.' : 'Algún paseíllo de pelota de más, nada grave.'}`,
+      `He contado ${r.moves} movimientos. ${mN <= 6 ? 'Pocos. Muy pocos. Sospechosamente pocos. 🕵️' : 'Ni uno de ellos ha sido aburrido, eso sí.'}`,
+      `Has movido pelotas ${r.moves} veces, unas ${mpk} por cada deporte.`]));
+    if (r.bad > 5) o.push(P([`${r.bad} veces has intentado meter una pelota donde no cabía. Tu cerebro tiene prisa y las manos van detrás. 🏃‍♀️`, `Ojo: ${r.bad} intentos fallidos. Eso es pensar con los dedos en vez de con la cabeza; normal cuando el nivel aprieta.`, `${r.bad} pelotas rebotadas. Las pelotas no muerden: mira dos segundos antes de soltar.`]));
+    else if (r.bad === 0) o.push(P(['Ni un solo intento fallido. Ni uno. Eso es planificar antes de mover. 👏', 'Cero pelotas rebotadas: has jugado como quien mueve fichas de ajedrez, con todo pensado.']));
+    if (r.undos > 3) o.push(P([`Has usado «deshacer» ${r.undos} veces. No es trampa: es lo que hacen los buenos estrategas, probar y rectificar.`, `${r.undos} vueltas atrás. En la vida no se puede, aquí sí… y lo has aprovechado. 😉`]));
+    if (sec < 2.5) o.push(P(['Ibas a menos de tres segundos por movimiento: ritmo de pianista. 🎹', 'Velocidad de crucero alta: tu cabeza decidía rápido.']));
+    else if (sec > 7) o.push(P(['Te has tomado tu tiempo en cada movimiento. Eso es reflexionar, no ser lenta.', 'Ritmo pausado, de quien piensa tres jugadas por delante.']));
+    return o; },
+  park: r => { const o = [], extra = r.moves - (r.optimal || r.moves);
+    o.push(extra <= 0 ? P(['Has sacado el coche con el número mínimo de movimientos. Eso no lo hace ni el aparcacoches del hotel. 🚗', `Solución perfecta: ${r.moves} movimientos, justo los necesarios.`]) : P([`Lo mínimo eran ${r.optimal} movimientos y has hecho ${r.moves}: te han sobrado ${extra}.`, `${extra} movimientos de más respecto a la solución ideal. Como dar una vuelta a la manzana antes de aparcar.`]));
+    if (r.hints) o.push(P([`Has pedido ${pl(r.hints, 'pista')}. Pedir ayuda es de listas, pero la próxima intenta aguantar un poco más.`, `${pl(r.hints, 'pista')} usada${r.hints > 1 ? 's' : ''}. Tu orgullo y yo lo hemos visto. 👀`]));
+    if (r.resets) o.push(P([`${pl(r.resets, 'reinicio')}: a veces empezar de cero es la jugada más inteligente.`, `Has vuelto a empezar ${r.resets === 1 ? 'una vez' : r.resets + ' veces'}. Eso se llama flexibilidad mental.`]));
+    return o; },
+  c4: r => { const o = [];
+    if (r.missedWins) o.push(P([`Ojo: has tenido ${pl(r.missedWins, 'jugada ganadora')} delante y no la has visto. Estaba ahí, guiñándote. 😅`, `Se te ha${r.missedWins > 1 ? 'n' : ''} escapado ${pl(r.missedWins, 'ocasión')} de ganar al momento.`]));
+    if (r.missedBlocks) o.push(P([`${pl(r.missedBlocks, 'vez', 'veces')} no has tapado el cuatro en raya del rival. Mira siempre lo que amenaza el otro antes de atacar.`, `El rival te ha colado ${pl(r.missedBlocks, 'amenaza')} sin bloquear. Defensa, defensa. 🛡️`]));
+    if (r.blocks) o.push(P([`Has bloqueado ${pl(r.blocks, 'jugada')} del rival. Eso es leer la mente del contrario.`, `${pl(r.blocks, 'bloqueo')} a tiempo: tienes radar. 📡`]));
+    if (r.centerPct >= 50) o.push(P([`El ${r.centerPct}% de tus fichas fueron al centro. Eso es saber dónde está el poder en este juego.`, 'Juegas por el centro, como los buenos. Las columnas del medio dan más caminos para ganar.']));
+    else if (r.centerPct < 25) o.push('Has jugado mucho por los lados. Truco: las columnas del centro dan más maneras de hacer cuatro.');
+    return o; },
+  stroop: r => { const o = [];
+    o.push(P([`Acierto del ${n0(r.acc)}% con un tiempo medio de ${n0(r.mean)} milisegundos por respuesta.`, `Has acertado el ${n0(r.acc)}% de los colores y has tardado unos ${n0(r.mean)} ms cada vez.`]));
+    if (r.readErr) o.push(P([`${pl(r.readErr, 'vez', 'veces')} has leído la palabra en lugar de mirar el color. Es la trampa del juego, y caer de vez en cuando es humano.`, `El cerebro lector te ha traicionado ${r.readErr === 1 ? 'una vez' : r.readErr + ' veces'}. Leer es tan automático que cuesta frenarlo.`]));
+    if (r.interf > 0) o.push(P([`Cuando la palabra y el color no coincidían tardabas ${n0(r.interf)} ms más. Ese retraso es justo lo que miden los psicólogos desde 1935.`, `Tu «frenazo» ante los colores tramposos ha sido de ${n0(r.interf)} ms. ${r.interf < 150 ? 'Muy poquito: buen control.' : 'Normal: el cerebro necesita ese momento para no leer.'}`]));
+    return o; },
+  reflex: r => { const o = [];
+    o.push(P([`Tu media ha sido de ${n0(r.avg)} ms y tu mejor reacción ${n0(r.best)} ms. ${r.avg < 280 ? 'Eso es de piloto. 🏎️' : r.avg < 350 ? 'Rápida, muy en la media alta.' : 'Correcto; con práctica baja.'}`, `Mejor tiempo: ${n0(r.best)} ms. Peor: ${n0(r.worst)} ms. La diferencia dice mucho de tu concentración.`]));
+    if (r.early) o.push(P([`Te has adelantado ${pl(r.early, 'vez', 'veces')}. Ganas no te faltan. 😄`, `${pl(r.early, 'salida', 'salidas')} en falso. En atletismo te habrían descalificado, aquí solo te miro con cariño.`]));
+    if (r.sd != null) o.push(r.sd < 40 ? P(['Tus tiempos han sido muy parecidos entre sí: atención estable como un reloj suizo. ⌚', 'Muy regular: poca diferencia entre intento e intento.']) : P(['Tus tiempos han bailado bastante: algún despiste entre medias.', 'Mucha diferencia entre tu mejor y tu peor reacción: la atención ha ido a ratos.']));
+    return o; },
+  oca: r => { const o = [];
+    if (r.ocas) o.push(P([`Has caído en ${pl(r.ocas, 'oca')}. De oca a oca y tiro porque me toca, ¡y vaya si te ha tocado!`, `${pl(r.ocas, 'oca')} a tu favor. La suerte te ha mirado con buenos ojos.`]));
+    if (r.traps) o.push(P([`${pl(r.traps, 'trampa')} en el camino (pozo, cárcel, posada…). Aguantar eso con buena cara también es una habilidad.`, `Has pisado ${pl(r.traps, 'casilla')} de las malas. La Oca es así: te da y te quita.`]));
+    if (r.sixes) o.push(`Has sacado ${pl(r.sixes, 'seis', 'seises')}. ${r.sixes >= 3 ? 'Eso ya es tener un dado amaestrado. 🎲' : ''}`);
+    if (r.rolls) o.push(`Media de tus tiradas: ${r.avg}. ${r.avg > 3.6 ? 'Por encima de lo normal (3,5). Dado generoso.' : r.avg < 3.4 ? 'Algo por debajo de lo normal (3,5). Dado tacaño.' : 'Justo lo esperable: el azar es así de serio.'}`);
+    return o; },
+  parejas: r => { const o = [], e = Math.round(r.pairs / Math.max(1, r.tries) * 100);
+    o.push(P([`Has levantado cartas ${pl(r.tries, 'vez', 'veces')} para ${r.pairs} parejas: un ${e}% de eficacia.`, `Eficacia: ${e}% (parejas entre intentos). ${e >= 50 ? 'Memoria fotográfica en marcha. 📸' : 'Correcto, la memoria se calienta jugando.'}`]));
+    if (r.missed) o.push(P([`${pl(r.missed, 'vez', 'veces')} ya habías visto la carta compañera y no te has acordado. Esa es la memoria de trabajo pidiendo un café. ☕`, `Has dejado escapar ${pl(r.missed, 'pareja')} que ya tenías vista. Truco: dile en voz baja dónde está cada animal.`]));
+    if (r.lucky) o.push(P([`${pl(r.lucky, 'pareja')} a la primera y sin haberla visto antes: eso es pura suerte, no te lo voy a apuntar como mérito. 😉`, `${pl(r.lucky, 'acierto')} de pura chiripa. La suerte también juega.`]));
+    return o; },
+  sudoku: r => { const o = [];
+    o.push(!r.errs ? P(['Ni un solo número equivocado. Cero. Lo apunto con letras grandes en tu ficha. ✍️', 'Sin errores: has ido con pies de plomo y ha salido redondo.']) : P([`${pl(r.errs, 'error')} por el camino. ${r.errs <= 2 ? 'Poquita cosa.' : 'Antes de poner un número, comprueba fila, columna y cuadro.'}`, `Te has equivocado ${r.errs === 1 ? 'una vez' : r.errs + ' veces'}. Lo importante es que has rectificado.`]));
+    if (r.hints) o.push(P([`${pl(r.hints, 'pista')}. No pasa nada, pero tu cabeza podía sola. Lo sé.`, `Has pedido ${pl(r.hints, 'pista')}. Sin juzgar… bueno, un poquito sí. 😏`]));
+    if (r.notes > 5) o.push(P(['Has usado bastante las notas: así trabajan los expertos, apuntando posibilidades.', `${r.notes} notas apuntadas. Eso es pensar con método, como un buen detective.`]));
+    return o; },
+  solitario: r => { const o = [];
+    o.push(r.won ? P([`Lo has resuelto en ${r.moves} movimientos.`, `${r.moves} movimientos hasta ver los cuatro montones completos.`]) : P([`Has subido ${r.up || 0} cartas a los montones antes de atascarte.`, `Te has quedado a ${52 - (r.up || 0)} cartas del final.`]));
+    if (r.recycles > 2) o.push(`Has dado la vuelta al mazo ${r.recycles} veces. La paciencia es la madre del solitario. ♠️`);
+    if (r.undos > 3) o.push(P([`${r.undos} «deshacer». En el solitario es de sabias volver atrás cuando un camino no lleva a nada.`, `Has deshecho ${r.undos} jugadas. Probar caminos es la gracia.`]));
+    return o; },
+  parchis: r => { const o = [];
+    if (r.eaten) o.push(P([`Te has comido ${pl(r.eaten, 'ficha')}. Y contado veinte por cada una. Sin remordimientos. 😈`, `${pl(r.eaten, 'ficha')} comida${r.eaten > 1 ? 's' : ''}: instinto cazador activado.`]));
+    if (r.lost) o.push(P([`Te han comido ${pl(r.lost, 'ficha')}. Duele, pero el parchís es así de cruel.`, `${pl(r.lost, 'ficha')} tuya${r.lost > 1 ? 's' : ''} de vuelta a casa. Paciencia, que se vuelve a salir.`]));
+    if (r.home) o.push(`Has metido ${pl(r.home, 'ficha')} en casa.`);
+    if (!r.eaten && !r.lost) o.push('Partida pacífica: ni has comido ni te han comido. Diplomacia pura. 🕊️');
+    return o; },
+  puzle: r => { const o = [], per = r.secs / Math.max(1, r.moves);
+    o.push(P([`${r.moves} movimientos en ${mmss(r.secs)}.`, `Has deslizado piezas ${r.moves} veces.`]));
+    o.push(per < 1 ? 'Ibas a menos de un segundo por movimiento: las manos sabían el camino.' : per > 3 ? 'Te has tomado tu tiempo con cada pieza: eso es planificar.' : 'Buen ritmo, ni prisa ni pausa.');
+    return o; },
+  marcianos: r => { const o = [];
+    o.push(P([`Puntería: ${n0(r.acc)}%. ${r.acc >= 60 ? 'Francotiradora. 🎯' : r.acc >= 35 ? 'Decente.' : 'Disparabas un poco a lo loco, ¿eh? 😄'}`, `${r.score} puntos y llegaste a la oleada ${r.wave || 1}.`]));
+    if (r.acc < 35) o.push('Truco: dispara menos y apunta más. Cada disparo fallado es tiempo perdido.');
+    if (r.lives > 0 && r.outcome === 'win') o.push(`Y terminaste con ${pl(r.lives, 'vida')} de sobra.`);
+    return o; },
+  sopa: r => { const o = [];
+    o.push(P([`${r.found} de ${r.words} palabras en ${mmss(r.secs)}: una cada ${n0(r.secs / Math.max(1, r.found))} segundos.`, `Has encontrado ${r.found} palabras. Unos ${n0(r.secs / Math.max(1, r.found))} segundos por palabra.`]));
+    if (r.misses > 3) o.push(`${r.misses} selecciones equivocadas. Antes de arrastrar el dedo, lee la palabra entera con la vista.`);
+    if (!r.hints) o.push('Y sin pedir ni una pista. Muy bien.');
+    return o; },
+  caras: r => { const o = [], id = Math.ceil(Math.log2(r.faces || 20));
+    o.push(P([`${pl(r.qs, 'pregunta')} con ${r.faces} caras. Lo ideal, matemáticamente, rondaba las ${id}.`, `Has necesitado ${pl(r.qs, 'pregunta')}. ${r.qs <= id + 1 ? 'Eso es preguntar con cabeza: cada pregunta partía el grupo.' : 'Algunas preguntas descartaban poquitas caras.'}`]));
+    if (r.wrong) o.push(P([`${pl(r.wrong, 'vez', 'veces')} has dicho «¡es esta!» y no era. Las prisas… 😅`, `${pl(r.wrong, 'fallo')} al adivinar. Mejor una pregunta más que un tiro al aire.`]));
+    return o; },
+  mastermind: r => { const o = [];
+    o.push(P([`${r.tries} intentos de ${r.max} posibles.`, `Has usado ${r.tries} de tus ${r.max} intentos.`]));
+    if (r.outcome === 'win' && r.tries <= 4) o.push('Eso ya roza la telepatía. 🔮');
+    return o; },
+  comecocos: r => { const o = [];
+    o.push(P([`${r.score} puntos y llegaste al nivel ${r.level}.`, `Nivel ${r.level}, ${r.score} puntos.`]));
+    if (r.cats) o.push(P([`Te has zampado ${pl(r.cats, 'gatito')} asustado${r.cats > 1 ? 's' : ''}. El pájaro se toma la revancha. 🐦`, `${pl(r.cats, 'gato')} cazado${r.cats > 1 ? 's' : ''} con el poder del grano dorado.`]));
+    else o.push('No te has comido ni un gato. Sabes que con el grano grande se dejan, ¿verdad? 😉');
+    return o; },
+  cartas: r => { const o = [];
+    o.push(r.outcome === 'win' ? P([`Te has quedado sin cartas en ${r.turns} turnos.`, `Mano vaciada en ${r.turns} turnos. Limpio.`]) : P([`Te han quedado ${pl(r.left, 'carta')} en la mano.`, `Acabaste con ${pl(r.left, 'carta')}. ${r.left <= 2 ? '¡Por un pelo!' : 'La mano pesaba.'}`]));
+    if (r.pens) o.push(P([`Te han penalizado ${pl(r.pens, 'vez', 'veces')}. ¡Hay que decir «IQMe» a tiempo! 📢`, `${pl(r.pens, 'penalización', 'penalizaciones')}: el botón IQMe no se pulsa solo.`]));
+    else if (r.calls) o.push('Has cantado «IQMe» a tiempo. Reflejos y memoria a la vez. 📣');
+    return o; },
+  tetris: r => { const o = [];
+    o.push(P([`${pl(r.lines, 'línea')} con ${r.pieces} piezas.`, `Has hecho ${pl(r.lines, 'línea')} en ${mmss(r.secs)}.`]));
+    if (r.tetris) o.push(P([`¡Y ${pl(r.tetris, 'cuádruple', 'cuádruples')}! Eso es aguantar el hueco esperando la pieza larga. 🧱`, `${pl(r.tetris, 'jugada', 'jugadas')} de cuatro líneas de golpe: paciencia y sangre fría.`]));
+    return o; },
+  candy: r => { const o = [];
+    o.push(P([`${r.pts} puntos en ${r.moves} movimientos.`, `${r.moves} movimientos, ${r.pts} puntos.`]));
+    if (r.five) o.push(`¡${pl(r.five, 'combinación', 'combinaciones')} de cinco! Eso es ver el tablero entero, no solo lo de delante. ✨`);
+    if (r.chain >= 3) o.push(`Cadena máxima de ${r.chain}: cuando caen solas y siguen cayendo… placer puro.`);
+    if (r.bad > 3) o.push(`${r.bad} movimientos que no valían. Mira un segundo antes de deslizar.`);
+    return o; },
+  ingenio: r => r.hechas ? [`${r.aciertos} de ${r.hechas} acertadas (${n0(r.aciertos / r.hechas * 100)}%).`] : [],
+  crucigrama: r => { const o = [];
+    o.push(P([`${r.words} palabras en ${mmss(r.secs)}.`, `Crucigrama completo en ${mmss(r.secs)}.`]));
+    if (r.errs) o.push(`${pl(r.errs, 'letra')} equivocada${r.errs > 1 ? 's' : ''} por el camino.`); else o.push('Sin una sola letra mal. Ortografía de académica. 📚');
+    if (r.hints) o.push(`${pl(r.hints, 'pista')}: tu diccionario interior pidió refuerzos.`);
+    return o; },
+};
+
+// curiosidades de psicología de cada juego (para que se entienda qué entrena)
+const SCI = {
+  pelotas: ['Ordenar por colores activa la planificación: el mismo músculo mental que usas para organizar una mudanza.', 'Este tipo de juegos se usan en estudios de «funciones ejecutivas»: planificar, inhibir impulsos y cambiar de estrategia.', 'Antes de cada movimiento tu cerebro simula el siguiente. Eso se llama pensamiento prospectivo, y es oro.', 'La sensación de alivio al ver un tubo completo es dopamina en estado puro: el cerebro premia el orden.'],
+  park: ['Desatascar coches es planificación pura: pensar «para mover este, antes tengo que mover aquel».', 'Este juego viene de un rompecabezas de los años 70, el «Rush Hour», y se usa para estudiar cómo planificamos.', 'Ver la solución hacia atrás (desde la salida hasta el coche) es una estrategia que usan los expertos.'],
+  c4: ['El cuatro en raya entrena la «teoría de la mente»: ponerte en la cabeza del otro.', 'Matemáticamente, quien empieza por el centro y juega perfecto, gana siempre. Por eso el centro es oro.', 'Atacar y defender a la vez es de lo más exigente para la memoria de trabajo.'],
+  stroop: ['El efecto Stroop se descubrió en 1935 y sigue siendo uno de los tests más usados en psicología.', 'Leer es tan automático que el cerebro lo hace aunque no quieras. Frenarlo es «control inhibitorio».', 'Con práctica, la diferencia entre colores trampa y normales se reduce: el cerebro aprende a filtrar.'],
+  reflex: ['La media humana de reacción a un estímulo visual ronda los 250-300 milisegundos.', 'El sueño, el café y el estrés cambian tus reflejos más de lo que crees.', 'Un parpadeo dura unos 300 ms. Tus reflejos van más o menos a esa velocidad.'],
+  oca: ['La Oca es de los juegos de mesa más antiguos de Europa: ya se jugaba en el siglo XVI.', 'Los juegos de azar entrenan algo muy útil: aceptar lo que no controlas sin enfadarte.', 'Reírse cuando caes en la calavera libera tensión. Es casi terapia.'],
+  parejas: ['Este juego entrena la memoria visoespacial: recordar QUÉ hay y DÓNDE está.', 'La memoria de trabajo guarda unas 4-7 cosas a la vez. Por eso cuesta recordar todas las cartas.', 'Ponerles nombre a las cartas en voz baja ayuda: el cerebro guarda mejor lo que se dice.'],
+  sudoku: ['El sudoku no necesita saber matemáticas: es lógica pura de descartar.', 'Los estudios relacionan los pasatiempos lógicos con una mente más ágil con los años.', 'Apuntar notas libera la memoria de trabajo para pensar. Truco de expertos.'],
+  solitario: ['El solitario entrena la paciencia y la planificación a largo plazo.', 'Destapar primero las columnas con más cartas boca abajo suele ser la mejor estrategia.', 'No todos los solitarios tienen solución: perder alguno es estadística, no torpeza.'],
+  parchis: ['El parchís mezcla azar y estrategia: lo que no controlas y lo que sí.', 'Decidir qué ficha mover es tomar decisiones con riesgo: lo mismo que hacemos cada día.', 'Jugar en compañía libera oxitocina, la hormona del bienestar social.'],
+  puzle: ['El puzle deslizante de 15 piezas volvió locos a medio mundo en 1880.', 'Resolverlo por filas, de arriba abajo, es la estrategia que usan los expertos.', 'Este juego entrena la visión espacial: imaginar dónde irá cada pieza antes de moverla.'],
+  marcianos: ['Los marcianitos nacieron en 1978 y llegaron a provocar escasez de monedas en Japón.', 'Los videojuegos de acción mejoran la atención visual y la rapidez para decidir.', 'Disparar y esquivar a la vez es atención dividida: muy exigente para el cerebro.'],
+  sopa: ['Buscar palabras entrena la atención selectiva: ver lo importante entre el ruido.', 'El cerebro lee por formas, no letra a letra. Por eso cuesta ver palabras al revés.', 'Las sopas de letras son gimnasia suave para la memoria de las palabras.'],
+  caras: ['El cerebro tiene una zona especial solo para las caras: el área fusiforme.', 'Las mejores preguntas son las que parten el grupo por la mitad. Eso es pensar como un informático.', 'Categorizar (pelo, gafas, edad…) es como el cerebro organiza el mundo.'],
+  mastermind: ['Mastermind se inventó en 1970 y los matemáticos demostraron que siempre se resuelve en 5 intentos o menos (con 4 huecos y 6 colores).', 'Cada pista es una hipótesis que se confirma o se descarta: método científico en miniatura.'],
+  comecocos: ['Los juegos de laberinto entrenan la orientación espacial y la anticipación.', 'Escapar mientras planificas el camino es atención dividida de nivel avanzado.'],
+  cartas: ['Los juegos de cartas rápidos entrenan la flexibilidad: cambiar de plan cuando cambia el color.', 'Acordarte de cantar «IQMe» a tiempo es memoria prospectiva: recordar hacer algo en el futuro.'],
+  tetris: ['Hay estudios que dicen que el Tetris reduce los recuerdos intrusivos después de un susto.', 'Jugar al Tetris mejora la rotación mental: girar objetos en la cabeza.', 'El «efecto Tetris»: después de jugar mucho, ves piezas encajando hasta en las estanterías.'],
+  candy: ['Ver combinaciones rápido entrena la percepción de patrones.', 'Los juegos de combinar colores relajan porque dan pequeñas recompensas continuas.'],
+  ingenio: ['Las series lógicas son la base de muchos tests de inteligencia.', 'Detectar patrones es una de las habilidades más humanas que existen.'],
+  crucigrama: ['Los crucigramas entrenan la memoria semántica: el almacén de palabras y significados.', 'Hacer crucigramas con regularidad se asocia con una memoria más ágil con los años.'],
+};
+
+// lo que no gusta oír: consejo según cómo ha ido
+const TIP = {
+  top: ['el listón se ha puesto alto: ahora toca demostrar que no ha sido suerte. 😏', 'cuidado con creértelo demasiado, que la próxima puede salir peor y luego vienen los dramas.', 'te estás acostumbrando a ganar. Sube de nivel antes de que te aburras.', 'tan bien lo has hecho que ahora te va a costar mejorar. Es el precio del éxito.', 'para seguir creciendo tendrás que salir de tu zona cómoda. Prueba un nivel más.'],
+  mid: ['ha estado bien, pero sé que puedes más. Y tú también lo sabes.', 'hay margen de mejora, y eso es una buena noticia: queda partida por delante.', 'ni fu ni fa no es lo tuyo. Respira hondo y la próxima con calma.', 'tu cabeza iba un pelín más rápida que tu atención. Frena dos segundos antes de decidir.', 'lo has hecho correcto. Correcto. Y yo sé que te gusta más «brillante».'],
+  low: ['hoy no ha sido tu día, y no pasa nada. Hasta los genios tienen partidas tontas.', 'cuando las cosas se tuercen, la tentación es ir más rápido. Justo lo contrario: ve más despacio.', 'quizá estabas cansada o con la cabeza en otra parte. Juega cuando estés fresca y verás.', 'perder también entrena: el cerebro aprende más de los errores que de los aciertos.', 'no te enfades con el juego: él no tiene la culpa. 😄 Bueno, un poquito sí.'],
+};
+const VERD = {
+  top: ['Cerebro en modo turbo', 'De matrícula de honor', 'Hoy brillas', 'Nivel experta', 'Esto ya es talento', 'Para enmarcar', 'Cabeza privilegiada', 'Así, sí'],
+  mid: ['Buen trabajo', 'Vas por buen camino', 'Bien, con margen', 'Correcto y con ganas', 'Se nota el esfuerzo', 'Aprobado con nota'],
+  low: ['Día raro', 'Se ha resistido', 'La revancha te espera', 'Hoy no tocaba', 'Calentando motores', 'Entrenamiento hecho'],
+};
+const OPEN = ['{n}, he revisado tu partida con lupa. 🔍', 'Bueno, bueno, {n}… vamos a ver qué ha pasado aquí. 🧐', '{n}, saco mi libreta y apunto. 📝', 'Te cuento lo que he visto, {n}.', 'Siéntate, {n}, que te leo la partida. 🛋️', '{n}, tu partida en pocas palabras:', 'Informe confidencial para {n}. Bueno, confidencial… 🤫', 'He mirado cada movimiento, {n}, y esto es lo que hay:', '{n}, como diría mi profesor de psicología: «los datos no mienten».', 'Análisis recién salido del horno, {n}. 🥐'];
+const QUIP = ['Esto lo apunto en tu ficha. Con boli, no con lápiz. 🖊️', 'Y no lo digo porque me pagues: no me pagas. 😄', 'Tu cerebro y yo ya nos vamos conociendo.', 'Si esto fuera un examen, ya sé qué nota pondría.', 'Lo comentaré en el próximo congreso de psicología. Es broma. O no. 🤭', 'Mi diván te espera para la próxima.', 'Lo que pasa en IQMe se queda en IQMe… salvo que lo mandes por WhatsApp.', 'Esto da para tesis doctoral. Pequeñita, pero tesis.', 'Me quito el sombrero. Si tuviera.', 'Que conste en acta.'];
+const SMILE = ['Lo bueno: cada partida es una pequeña sesión de gimnasio para las neuronas. 🏋️‍♀️', 'Lo bueno: has jugado, has pensado y te has divertido. Triplete. 🎯', 'Lo bueno: tu cerebro te da las gracias. Y yo también. 🙏', 'Lo bueno: mientras jugabas no pensabas en la lista de la compra. Desconexión total. 🧘‍♀️', 'Lo bueno: el cerebro que se divierte aprende el doble. 🧠✨', 'Lo bueno: un ratito para ti es un ratito bien gastado. ☕', 'Lo bueno: las neuronas que se usan juntas, se quedan juntas. Hoy han hecho piña. 🤝', 'Lo bueno: has hecho algo que te sienta mejor que ver la tele. 📺❌', 'Lo bueno: ganar o perder da igual, lo importante es que tu cabeza ha sudado. 💦', 'Lo bueno: dicen que la curiosidad mantiene joven. Hoy tienes veinte años. 😎'];
+
+function componer(r, name, rep, band) {
+  const obs = (OBS[r.game]?.(r) || []).filter(Boolean), sci = SCI[r.game] || [];
+  const picks = obs.sort(() => Math.random() - .5).slice(0, Math.random() < .5 ? 2 : 3);
+  if (Math.random() < .55) { // informe compuesto: apertura + lo que ha pasado + curiosidad + consejo
+    const parts = [fill(pickFresh(OPEN), { n: name }), ...picks];
+    if (sci.length && Math.random() < .8) parts.push(pickFresh(sci));
+    if (Math.random() < .35) parts.push(pickFresh(QUIP));
+    parts.push('Lo que no gusta oír: ' + pickFresh(TIP[band]));
+    rep.text = parts.join(' ');
+  } else if (picks.length) { // informe del juego + una observación con datos
+    const i = rep.text.search(/Lo (que no (te va a )?gust[ao]|incómodo)/), add = picks[0] + (Math.random() < .3 ? ' ' + pickFresh(QUIP) : '');
+    rep.text = i > 0 ? rep.text.slice(0, i) + add + ' ' + rep.text.slice(i) : rep.text + ' ' + add;
+  }
+  if (Math.random() < .45) rep.verdict = pickFresh(VERD[band]);
+  return rep;
+}
+
 export function makeReport(r, name, me) {
   const ctx = contexto(r, me);
-  const rep = ({ sopa, puzle, marcianos, park, c4, stroop, reflex, oca, parejas, sudoku, pelotas, solitario, parchis, tetris, candy, ingenio, crucigrama })[r.game](r, name);
+  const rep = ({ caras, cartas, comecocos, mastermind, sopa, puzle, marcianos, park, c4, stroop, reflex, oca, parejas, sudoku, pelotas, solitario, parchis, tetris, candy, ingenio, crucigrama })[r.game](r, name);
   if (r.game === 'ingenio' && r.modo === 'evaluacion') return rep;
+  try { const band = BAND[r.game]?.(r) || 'mid'; componer(r, name, rep, band); } catch (e) { /* si algo falla, queda el informe de siempre */ }
   const extra = spice(r, ctx).join(' ');
   if (extra) { const i = rep.text.search(/Lo (que no (te va a )?gust[ao]|incómodo)/); rep.text = i > 0 ? rep.text.slice(0, i) + extra + ' ' + rep.text.slice(i) : rep.text + ' ' + extra; }
-  if (GS[r.game] && Math.random() < .5) rep.smile = pickFresh([rep.smile, ...GS[r.game]]);
+  if (Math.random() < .6) rep.smile = pickFresh([rep.smile, ...(GS[r.game] || []), ...SMILE]);
   return rep;
 }

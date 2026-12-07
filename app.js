@@ -223,7 +223,7 @@ const state = { me: null, custom: ls.get('iqme.custom', null) || { ...DEF_CUSTOM
 setSkin(state.skin);
 
 /* ---------- JUEGOS ---------- */
-const VERSION = 'V34'; // versión de la app: se ve en el inicio
+const VERSION = 'V35'; // versión de la app: se ve en el inicio
 const GAMES = [
   { id: 'park', short: 'Saca el coche rojo', name: 'Atasco', sub: 'Saca tu coche rojo del parking', tag: 'Pensar', c: '#2ec4b6', mod: './park.js' },
   { id: 'damas', short: 'Tablero 3D: máquina, móvil u online', name: 'Damas', sub: 'Tablero de madera en 3D, contra IQMe, en el móvil u online', tag: 'Pensar', c: '#8a4b2a', mod: './damas.js' },

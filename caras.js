@@ -76,7 +76,7 @@ export function mount(root, api) {
   .cfb.multi{touch-action:pan-y}
   .cfb{width:min(620px,100%);flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cw,64px),1fr));grid-auto-rows:max-content;gap:6px;align-content:start;-webkit-overflow-scrolling:touch;padding:6px;background:linear-gradient(#f6ead7,#ecd9bd);border-radius:20px;box-shadow:inset 0 0 0 3px #d9bf98}
   .cfc{position:relative;height:0;padding-bottom:125%;border-radius:12px;overflow:hidden;background:#ddd;box-shadow:0 2px 5px #0003;cursor:pointer;transition:transform .35s,opacity .35s,filter .35s}
-  .cfc img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+  .cfc{background-size:100% 100%;background-position:center;background-repeat:no-repeat;background-color:#f1ece4}
   .cfc.out{opacity:.28;filter:grayscale(1);transform:scale(.92)}
   .cfc.out::after{content:'';position:absolute;inset:0;background:linear-gradient(45deg,transparent 46%,#e8452c 46%,#e8452c 54%,transparent 54%)}
   .cfc.mine{box-shadow:0 0 0 3px #f0a500,0 2px 5px #0003}
@@ -136,7 +136,7 @@ export function mount(root, api) {
   function openZoom(list, k, inGame) {
     closeZoom(); const el = document.createElement('div'); el.className = 'cfz'; document.body.appendChild(el); zoom = { el, list, k, inGame };
     let sx = null; el.addEventListener('pointerdown', e => { if (e.target.tagName === 'IMG') sx = e.clientX; });
-    el.addEventListener('pointerup', e => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1); });
+    el.addEventListener('pointerup', e => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1); else if (Math.abs(dx) < 10) closeZoom(); });
     const step = d => { zoom.k = (zoom.k + d + zoom.list.length) % zoom.list.length; api.sound('tap'); draw(); };
     const draw = () => {
       const idx = zoom.list[zoom.k], out = G?.out.has(idx), canPlay = inGame && G && !G.over;
@@ -174,7 +174,7 @@ export function mount(root, api) {
     const cw = G.ids.length > 60 ? 54 : G.ids.length > 30 ? 62 : 74;
     box.classList.add('playing');
     box.innerHTML = `<div class="top" id="cfTop"></div><div class="cfinfo" id="cfInfo"></div>
-      <div class="cfb ${multi ? 'multi' : ''}" style="--cw:${cw}px">${G.ids.map(i => `<div class="cfc" data-f="${i}"><img src="${F[i].img}" alt="" loading="lazy"></div>`).join('')}</div>
+      <div class="cfb ${multi ? 'multi' : ''}" style="--cw:${cw}px">${G.ids.map(i => `<div class="cfc" data-f="${i}" style="background-image:url(${F[i].img})"></div>`).join('')}</div>
       <div class="cfq" id="cfQ"></div>`;
     paint();
   }

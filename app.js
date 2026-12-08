@@ -141,7 +141,7 @@ async function fbAdapter(cfg) {
   const V = '10.12.2', A = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`), F = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
   const fs = F.getFirestore((A.getApps().find(x => x.name === 'iqme') || A.initializeApp(cfg, 'iqme')));
   const snap = s => ({ id: s.id, exists: s.exists(), data: () => s.data() });
-  const doc = p => { const r = F.doc(fs, p); return { get: async () => snap(await F.getDoc(r)), set: d => F.setDoc(r, d), delete: () => F.deleteDoc(r), onSnapshot: (n, e) => F.onSnapshot(r, s => n(snap(s)), e) }; };
+  const doc = p => { const r = F.doc(fs, p); return { get: async () => snap(await F.getDoc(r)), set: d => F.setDoc(r, d), merge: d => F.setDoc(r, d, { merge: true }), addMsg: (m, extra) => F.setDoc(r, { ...extra, msgs: F.arrayUnion(m) }, { merge: true }), delete: () => F.deleteDoc(r), onSnapshot: (n, e) => F.onSnapshot(r, s => n(snap(s)), e) }; };
   const collection = (p, cons = []) => ({ doc: id => doc(p + '/' + id), orderBy: (f, d) => collection(p, [...cons, F.orderBy(f, d)]), limit: n => collection(p, [...cons, F.limit(n)]),
     get: async () => ({ docs: (await F.getDocs(F.query(F.collection(fs, p), ...cons))).docs.map(snap) }) });
   let auth = null;
@@ -235,6 +235,8 @@ setSkin(state.skin);
 document.head.insertAdjacentHTML('beforeend', `<style>
 .rdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e23b33;vertical-align:middle;margin-left:3px;box-shadow:0 0 0 2px #fff8}
 .rdot.ok{background:#2fbf4a}
+.bb small .who{font-weight:800}.bb.del p{opacity:.6;font-style:italic}.bb[data-own]{cursor:pointer}
+.chdel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;padding:10px;margin:6px 0;border:2px solid #e23b33;border-radius:16px;background:#fff1f0;font-weight:800;text-align:center}.chdel .btn{min-height:40px}
 .chsec{font:800 13px var(--fb);color:var(--soft);margin:6px 2px -2px;text-transform:uppercase;letter-spacing:.5px}
 .msgq{width:100%;box-sizing:border-box;margin:2px 0 10px;border:2px solid var(--line);border-radius:16px;padding:12px 14px;font:700 16px var(--fb);background:var(--card,#fff);color:var(--ink);-webkit-user-select:text;user-select:text}
 .rkr .pinb{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;font-size:20px;filter:grayscale(1);opacity:.35}
@@ -254,7 +256,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .maudb .wv i:nth-child(3n){height:40%}.maudb .wv i:nth-child(3n+1){height:80%}.maudb .wv i:nth-child(3n+2){height:60%}.maudb em{font-style:normal}
 .maudb.loading{opacity:.5}.maud{display:grid;gap:12px;justify-items:center;background:var(--card);color:var(--ink);padding:20px;border-radius:20px;width:min(360px,100%)}.maud audio{width:100%}.maud small{text-align:center;font-weight:700;color:var(--soft)}
 </style>`);
-const VERSION = 'V61'; // versión de la app: se ve en el inicio
+const VERSION = 'V64'; // versión de la app: se ve en el inicio
 const fixId = id => id === 'comecocos' ? 'comepanes' : id; // IQbirds antes se llamaba «comecocos»
 const fixRep = r => { if (r && r.game === 'comecocos') r.game = 'comepanes'; if (r?.r?.game === 'comecocos') r.r.game = 'comepanes'; return r; };
 const GAMES = [
@@ -330,7 +332,7 @@ async function goHome() {
   $('#glist').innerHTML = topRow(img) + `<div class="sep">Juegos <small style="font-family:var(--fb);font-weight:700;font-size:12px">${re ? '· arrastra los puntitos ⠿ para ordenarlos' : '· escóndelos u ordénalos en Configuración'}</small>${re ? '<button class="btn sm reDone" id="reDone">✓ Listo</button>' : ''}</div><div id="gl" class="${re ? 'reorder' : ''}">` + games.filter(g => !hidden.includes(g.id)).map(g => `<button class="k3 row" data-g="${g.id}"><img src="${img[g.id]}" alt=""><span class="tx"><b>${g.name}</b><span>${g.short}</span><em>${g.tag}</em></span>${g.id === 'msgs' ? '<span class="msgB hide" id="hMsgB"></span>' : ''}${re ? grip : '<span class="go">›</span>'}</button>`).join('') + '</div>' +
     (state.me.admin ? `<div class="sep">Administradora</div><button class="k3 wide gold" data-go="admin"><span class="ic adm">${window.IQIMG?.['icono-admin.webp'] ? `<img src="${IQI('icono-admin.webp')}" alt="">` : '👑'}</span><span><b>Administración</b><span>Jugadores, PIN y accesos</span></span></button>` : '');
   $('#hrepI').innerHTML = window.IQIMG?.['icono-psicologo.webp'] ? `<img src="${IQI('icono-psicologo.webp')}" alt="">` : ICONS.rep; $('#hcfgI').innerHTML = window.IQIMG?.['icono-config.webp'] ? `<img src="${IQI('icono-config.webp')}" alt="">` : ICONS.cfg; $('#hrepB').textContent = n || ''; $('#hrepB').classList.toggle('hide', !n);
-  setTimeout(updMsgBadge, 1500);
+  setTimeout(updMsgBadge, 1500); setTimeout(updMsgBadge, 7000); // otra vez un poco después, por si la conexión aún no estaba lista
   if ($('#reDone')) $('#reDone').onclick = () => { ls.set('iqme.reorder', false); sound('star'); toast('✓ Orden guardado'); goHome(); };
   sortable($('#gl'));
   if (!goHome.pre) { goHome.pre = 1; setTimeout(() => Object.keys(IMGPACK).reduce((p, id) => p.then(() => loadImgs(id)), Promise.resolve()), 2500); } // después, en segundo plano, el resto de imágenes
@@ -738,11 +740,13 @@ const chatRef = pair => store.db.doc('games/CHAT-' + pair);
 async function chatGet(pair) { if (store.cloud) { const s = await chatRef(pair).get(); return s.exists ? s.data() : null; } return ls.get('iqme.chat.' + pair, null); }
 async function chatPut(pair, d) { if (store.cloud) return chatRef(pair).set(d); ls.set('iqme.chat.' + pair, d); }
 let chatUnsub = null;
+// si Firebase no deja leer o escribir los mensajes (sesión caducada o de otra persona), se avisa una vez en lugar de callar
+function chatErr(e) { if (!/permission|unauthenticated/i.test(e?.code || e?.message || '')) return false; if (!chatErr.told) { chatErr.told = 1; toast('⚠️ No puedo abrir tus mensajes: sal (Configuración → Salir) y vuelve a entrar con tu PIN.'); } return true; }
 /* fotos, vídeos y audios del chat: van en documentos aparte (troceados) y se borran solos a los 5 días */
 const MEDIA_DAYS = 5, MEDIA_MS = MEDIA_DAYS * 864e5, CHUNK = 700000, VID_MAX = 20 * 1024 * 1024;
 const mediaRef = (pair, id, i) => store.db.doc(`games/CHATM-${pair}_${id}_${i}`); // games/CHATM-ana__luis_<id>_<trozo>: solo lo pueden abrir esas dos personas
 const fmtMsg = t => esc(t).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/__([^_\n]+)__/g, '<u>$1</u>').replace(/~([^~\n]+)~/g, '<s>$1</s>'); // *negrita* __subrayado__ ~tachado~
-const plainMsg = m => m.kind === 'img' ? '📷 Foto' + (m.text ? ' · ' + m.text : '') : m.kind === 'vid' ? '🎬 Vídeo' + (m.text ? ' · ' + m.text : '') : m.kind === 'aud' ? '🎙️ Audio' + (m.dur ? ` (${Math.floor(m.dur / 60)}:${String(m.dur % 60).padStart(2, '0')})` : '') : (m.text || '').replace(/\*|__|~/g, '');
+const plainMsg = m => m.del ? '🚫 Mensaje borrado' : m.kind === 'img' ? '📷 Foto' + (m.text ? ' · ' + m.text : '') : m.kind === 'vid' ? '🎬 Vídeo' + (m.text ? ' · ' + m.text : '') : m.kind === 'aud' ? '🎙️ Audio' + (m.dur ? ` (${Math.floor(m.dur / 60)}:${String(m.dur % 60).padStart(2, '0')})` : '') : (m.text || '').replace(/\*|__|~/g, '');
 function readAsDataURL(blob) { return new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(blob); }); }
 async function shrinkImage(file, max = 1280, q = .8) { // la foto se hace más pequeña antes de enviarla, pero se sigue viendo bien
   const url = URL.createObjectURL(file); try {
@@ -797,7 +801,7 @@ async function openChat(k, name) {
   if (chatUnsub) { chatUnsub(); chatUnsub = null; }
   const me = state.me.k, pair = pairOf(me, k); let D = null;
   const close = modal(`<div class="chat"><div class="ch-h"><button class="ib" id="chBack" aria-label="Volver">←</button><span class="av" style="background:${avCol(k)}">${ini(name)}</span><b>${esc(name)}</b>${store.cloud ? '<button class="ib" id="chInfo" aria-label="Aviso de borrado de fotos, vídeos y audios">⏳</button>' : ''}<button class="ib" id="chMenu" aria-label="Opciones">⋯</button></div>
-    ${store.cloud ? `<div class="ch-n" id="chN">📷🎬🎙️ Las <b>fotos, vídeos y audios se borran solos a los ${MEDIA_DAYS} días</b>, para no ocupar espacio. Si quieres guardar uno, ábrelo y pulsa «Guardar» antes. Los mensajes de texto no se borran.</div>` : ''}
+    ${store.cloud ? `<div class="ch-n" id="chN">📷🎬🎙️ Las <b>fotos, vídeos y audios se borran solos a los ${MEDIA_DAYS} días</b>, para no ocupar espacio. Si quieres guardar uno, ábrelo y pulsa «Guardar» antes. Los mensajes de texto no se borran solos.<br>🗑️ Para borrar un mensaje tuyo, tócalo (si es foto, vídeo o audio, mantenlo pulsado).</div>` : ''}
     <div class="ch-m" id="chM"><div class="empty">Abriendo la conversación…</div></div>
     <div class="ch-up hide" id="chUp"><span id="chUpT">Enviando…</span><i><u id="chUpB"></u></i></div>
     <div class="ch-rec hide" id="chRec"></div>
@@ -807,32 +811,35 @@ async function openChat(k, name) {
   if (!store.cloud) $('#chM').insertAdjacentHTML('beforebegin', '<p class="note" style="margin:4px 0">📶 Sin internet los mensajes se quedan en este aparato. Con conexión llegan a la otra persona (y se pueden enviar fotos y vídeos).</p>');
   const df = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const visible = () => { const cl = D?.clear?.[me] || 0; return (D?.msgs || []).filter(m => m.at > cl); };
+  const who = m => `<span class="who">${m.from === me ? 'Tú' : esc(name)}</span> · `; // de quién es, en pequeñito
+  const own = m => m.from === me && !m.del ? ` data-own="${m.at}"` : '';
   const left = m => { const d = Math.ceil((m.at + MEDIA_MS - Date.now()) / 864e5); return d <= 1 ? 'se borra hoy' : `se borra en ${d} días`; };
   const dot = m => { if (m.from !== me) return ''; const ok = (D?.read?.[k] || 0) >= m.at; return ` <i class="rdot ${ok ? 'ok' : ''}" title="${ok ? 'Leído' : 'Sin leer'}"></i>`; }; // verde: lo ha leído · rojo: aún no
   const bubble = m => {
+    if (m.del) return `<div class="bb del ${m.from === me ? 'mine' : ''}"><p>🚫 Mensaje borrado</p><small>${who(m)}${df.format(new Date(m.at))}</small></div>`;
     if (m.kind === 'aud') { const t = `${Math.floor((m.dur || 0) / 60)}:${String((m.dur || 0) % 60).padStart(2, '0')}`;
       const body = m.gone ? `<div class="mgone">🎙️ Audio borrado<br><small>Pasaron ${MEDIA_DAYS} días</small></div>` : `<button class="maudb" data-mid="${m.mid}"><span class="mpl">▶</span><span class="wv">${'<i></i>'.repeat(14)}</span><em>${t}</em></button>`;
-      return `<div class="bb media ${m.from === me ? 'mine' : ''}">${body}<small>${df.format(new Date(m.at))}${m.gone ? '' : ` · ⏳ ${left(m)}`}${dot(m)}</small></div>`; }
+      return `<div class="bb media ${m.from === me ? 'mine' : ''}"${own(m)}>${body}<small>${who(m)}${df.format(new Date(m.at))}${m.gone ? '' : ` · ⏳ ${left(m)}`}${dot(m)}</small></div>`; }
     if (m.kind === 'img' || m.kind === 'vid') {
       const ic = m.kind === 'img' ? '📷' : '🎬';
       const body = m.gone ? `<div class="mgone">${ic} ${m.kind === 'img' ? 'Foto borrada' : 'Vídeo borrado'}<br><small>Pasaron ${MEDIA_DAYS} días</small></div>`
         : `<button class="mthumb" data-mid="${m.mid}" style="aspect-ratio:${m.w || 4}/${m.h || 3}">${m.thumb ? `<img src="${m.thumb}" alt="">` : ''}${m.kind === 'vid' ? `<span class="mplay">▶</span>${m.dur ? `<em>${Math.floor(m.dur / 60)}:${String(m.dur % 60).padStart(2, '0')}</em>` : ''}` : ''}</button>`;
-      return `<div class="bb media ${m.from === me ? 'mine' : ''}">${body}${m.text ? `<p>${fmtMsg(m.text)}</p>` : ''}<small>${df.format(new Date(m.at))}${m.gone ? '' : ` · ⏳ ${left(m)}`}${dot(m)}</small></div>`;
+      return `<div class="bb media ${m.from === me ? 'mine' : ''}"${own(m)}>${body}${m.text ? `<p>${fmtMsg(m.text)}</p>` : ''}<small>${who(m)}${df.format(new Date(m.at))}${m.gone ? '' : ` · ⏳ ${left(m)}`}${dot(m)}</small></div>`;
     }
-    return `<div class="bb ${m.from === me ? 'mine' : ''}"><p>${fmtMsg(m.text)}</p><small>${df.format(new Date(m.at))}${dot(m)}</small></div>`;
+    return `<div class="bb ${m.from === me ? 'mine' : ''}"${own(m)}><p>${fmtMsg(m.text)}</p><small>${who(m)}${df.format(new Date(m.at))}${dot(m)}</small></div>`;
   };
   const paint = () => { const M = $('#chM'); if (!M) return; const L = visible();
     M.innerHTML = L.length ? L.map(bubble).join('') : `<div class="empty"><p>Todavía no os habéis escrito.<br>¡Dile algo a ${esc(name)}! 👋</p></div>`;
     M.scrollTop = M.scrollHeight; };
-  const markRead = async () => { if (!D) return; const last = D.msgs?.at(-1)?.at || 0; if ((D.read?.[me] || 0) >= last) return; D.read = { ...(D.read || {}), [me]: last }; ls.set('iqme.chatread.' + pair, last); try { await chatPut(pair, D); } catch {} };
-  try { D = await chatGet(pair); } catch {} D = D || { pair, a: me, b: k, names: { [me]: state.me.name, [k]: name }, msgs: [] };
+  const markRead = async () => { if (!D) return; const last = D.msgs?.at(-1)?.at || 0; if ((D.read?.[me] || 0) >= last) return; D.read = { ...(D.read || {}), [me]: last }; ls.set('iqme.chatread.' + pair, last); try { const r = store.cloud && chatRef(pair); if (r?.merge) await r.merge({ read: { [me]: last } }); else await chatPut(pair, D); updMsgBadge(); } catch (e) { chatErr(e); } }; // al leer, se apagan enseguida los avisos de «sin leer»
+  try { D = await chatGet(pair); } catch (e) { chatErr(e); } D = D || { pair, a: me, b: k, names: { [me]: state.me.name, [k]: name }, msgs: [] };
   if (store.cloud) { try { if (await cleanMedia(pair, D)) await chatPut(pair, D); } catch {} }
   paint(); markRead();
   if (store.cloud && chatRef(pair).onSnapshot) chatUnsub = chatRef(pair).onSnapshot(s => { if (!s.exists) return; const n = s.data(), nuevo = (n.msgs?.length || 0) > (D?.msgs?.length || 0) && n.msgs.at(-1)?.from !== me; D = n; paint(); if (nuevo) { sound('tweet'); markRead(); } }, () => {});
   const push = async m => { // añade un mensaje a la conversación
     let cur = null; try { cur = await chatGet(pair); } catch {} D = cur || D;
     D.msgs = [...(D.msgs || []), m].slice(-300); D.names = { ...(D.names || {}), [me]: state.me.name, [k]: name }; D.read = { ...(D.read || {}), [me]: m.at }; D.a = D.a || me; D.b = D.b || k;
-    paint(); sound('pop'); try { await chatPut(pair, D); } catch { toast('📶 No se ha podido enviar. Comprueba internet.'); }
+    paint(); sound('pop'); try { const r = store.cloud && chatRef(pair); if (r?.addMsg && cur && (cur.msgs || []).length < 290) await r.addMsg(m, { pair, a: D.a, b: D.b, names: D.names, read: { [me]: m.at } }); else await chatPut(pair, D); } catch (e) { chatErr(e) || toast('📶 No se ha podido enviar. Comprueba internet.'); }
   };
   $('#chF').onsubmit = async e => { e.preventDefault(); const t = $('#chT').value.trim(); if (!t) return; $('#chT').value = '';
     await push({ from: me, name: state.me.name, text: t.slice(0, 500), at: Date.now() }); $('#chT').focus(); };
@@ -854,7 +861,21 @@ async function openChat(k, name) {
   };
   if ($('#chPh')) { $('#chPh').onclick = () => $('#chFP').click(); $('#chVi').onclick = () => $('#chFV').click();
     $('#chFP').onchange = e => { sendMedia('img', e.target.files[0]); e.target.value = ''; }; $('#chFV').onchange = e => { sendMedia('vid', e.target.files[0]); e.target.value = ''; }; }
-  $('#chM').onclick = async e => { const b = e.target.closest('[data-mid]'); if (!b) return; const m = (D?.msgs || []).find(x => x.mid === b.dataset.mid); if (!m) return;
+  const askDel = at => { $('#chDel')?.remove(); sound('tap');
+    $('#chF').insertAdjacentHTML('beforebegin', `<div class="chdel" id="chDel">🗑️ ¿Borrar este mensaje? Se borra para los dos.<button type="button" class="btn danger sm" id="chDelY">Borrar</button><button type="button" class="btn ghost sm" id="chDelN">Cancelar</button></div>`);
+    $('#chDelN').onclick = () => $('#chDel').remove();
+    $('#chDelY').onclick = async () => { $('#chDel').remove();
+      try { const cur = (await chatGet(pair)) || D, i = (cur.msgs || []).findIndex(x => x.at === at && x.from === me); if (i < 0) return;
+        const m = cur.msgs[i]; if (m.mid) dropMedia(pair, m).catch(() => {});
+        cur.msgs[i] = { from: me, at, del: 1 }; await chatPut(pair, cur); D = cur; paint(); toast('🗑️ Mensaje borrado'); }
+      catch (e) { chatErr(e) || toast('📶 No se ha podido borrar. Comprueba internet.'); } };
+  };
+  let lpT = null, lpDone = false; // mantener pulsado un mensaje propio (fotos, vídeos y audios)
+  $('#chM').addEventListener('pointerdown', e => { const b = e.target.closest('[data-own]'); if (!b) return; lpDone = false; clearTimeout(lpT); lpT = setTimeout(() => { lpDone = true; navigator.vibrate?.(30); askDel(+b.dataset.own); }, 600); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => $('#chM').addEventListener(t, () => clearTimeout(lpT)));
+  $('#chM').onclick = async e => { if (lpDone) { lpDone = false; return; }
+    const ob = e.target.closest('[data-own]'); if (ob && !e.target.closest('[data-mid]')) return askDel(+ob.dataset.own); // tocar un mensaje de texto tuyo
+    const b = e.target.closest('[data-mid]'); if (!b) return; const m = (D?.msgs || []).find(x => x.mid === b.dataset.mid); if (!m) return;
     b.classList.add('loading'); try { const src = await waitFor(getMedia(pair, m), m.kind === 'img' ? 'Abriendo la foto…' : m.kind === 'aud' ? 'Cargando el audio…' : 'Cargando el vídeo…');
       let url = src; if (m.kind === 'vid' || m.kind === 'aud') { const bl = await (await fetch(src)).blob(); url = URL.createObjectURL(bl); }
       mediaViewer(url, m.kind, `IQMe-${m.kind === 'img' ? 'foto' : m.kind === 'aud' ? 'audio' : 'video'}-${m.mid}.${m.kind === 'img' ? 'jpg' : m.kind === 'aud' ? audExt(m.mime) : 'mp4'}`);
@@ -940,7 +961,7 @@ async function mensajes() {
   modal('<div class="empty">Buscando tus conversaciones… 💬</div>', updMsgBadge);
   let us = []; try { us = (await waitFor(store.allP(), 'Abriendo mensajes…')).filter(u => u.k !== '_invitacion' && u.k !== state.me.k && !u.blocked); } catch {}
   const me = state.me.k, df = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const C = await Promise.all(us.map(async u => { const D = await within(chatGet(pairOf(me, u.k)), 5000, null), cl = D?.clear?.[me] || 0, L = (D?.msgs || []).filter(m => m.at > cl), last = L.at(-1), rd = D?.read?.[me] || 0;
+  const C = await Promise.all(us.map(async u => { const D = await within(chatGet(pairOf(me, u.k)).catch(e => { chatErr(e); return null; }), 5000, null), cl = D?.clear?.[me] || 0, L = (D?.msgs || []).filter(m => m.at > cl), last = L.at(-1), rd = D?.read?.[me] || 0;
     return { u, last, unread: L.filter(m => m.from !== me && m.at > rd).length, seen: last && last.from === me ? (D?.read?.[u.k] || 0) >= last.at : null }; }));
   // chats fijados con 📌 (hasta 3): siempre arriba, aunque no tengan mensajes nuevos
   const PK = 'iqme.chatpins.' + me; let pins = ls.get(PK, null);
@@ -978,12 +999,13 @@ async function mensajes() {
 }
 // si hay mensajes sin leer, el saludo «¡Hola, …!» brilla; al tocarlo se abren los mensajes. Se vuelve a mirar cada minuto y medio en el inicio
 document.addEventListener('click', e => { if (e.target.closest('#hello.newmsg')) { sound('tap'); mensajes(); } });
-setInterval(() => { if (document.visibilityState === 'visible' && !$('#home')?.classList.contains('hide')) updMsgBadge(); }, 90000);
+setInterval(() => { if (document.visibilityState === 'visible' && !$('#home')?.classList.contains('hide')) updMsgBadge(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.me && !$('#home')?.classList.contains('hide')) updMsgBadge(); }); // al volver a la app, se miran los mensajes otra vez
 async function updMsgBadge() { // avisos de mensajes sin leer (en Configuración y en el saludo del inicio)
   if (!state.me || !store.cloud) return; try {
     const us = (await within(store.allP(), 5000, [])).filter(u => u.k !== '_invitacion' && u.k !== state.me.k); let n = 0;
-    await Promise.all(us.map(async u => { const D = await within(chatGet(pairOf(state.me.k, u.k)), 4000, null); if (!D) return; const rd = D.read?.[state.me.k] || 0, cl = D.clear?.[state.me.k] || 0; n += (D.msgs || []).filter(m => m.from !== state.me.k && m.at > rd && m.at > cl).length; }));
-    const b = $('#hcfgB'); if (b) { b.textContent = n || ''; b.classList.toggle('hide', !n); } const c = $('#cMsgS'); if (c) c.textContent = n ? `${n} sin leer` : 'Escribe a quien quieras'; const hm = $('#hMsgB'); if (hm) { hm.textContent = n || ''; hm.classList.toggle('hide', !n); }
+    await Promise.all(us.map(async u => { const D = await within(chatGet(pairOf(state.me.k, u.k)).catch(e => { chatErr(e); return null; }), 4000, null); if (!D) return; const rd = D.read?.[state.me.k] || 0, cl = D.clear?.[state.me.k] || 0; n += (D.msgs || []).filter(m => m.from !== state.me.k && m.at > rd && m.at > cl).length; }));
+    const b = $('#hcfgB'); if (b) { b.textContent = n || ''; b.classList.toggle('hide', !n); } const c = $('#cMsgS'); if (c) c.textContent = n ? `${n} sin leer` : 'Escribe a quien quieras'; const hm = $('#hMsgB'); if (hm) { hm.textContent = n || ''; hm.classList.toggle('hide', !n); } const hs = document.querySelector('[data-g="msgs"] .tx > span'); if (hs) { hs.textContent = n ? `💬 Tienes ${n} mensaje${n === 1 ? '' : 's'} sin leer` : MSG_ITEM.short; hs.style.fontWeight = n ? '800' : ''; }
     const hl = $('#hello'); if (hl) { hl.classList.toggle('newmsg', !!n); hl.title = n ? `💬 ${n} mensaje${n === 1 ? '' : 's'} sin leer: toca para leerlos` : ''; } // «¡Hola, …!» se ilumina si hay mensajes
     if (n && !updMsgBadge.told) { updMsgBadge.told = 1; toast(`💬 Tienes ${n} mensaje${n === 1 ? '' : 's'} sin leer`); }
   } catch {}

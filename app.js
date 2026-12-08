@@ -236,6 +236,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .rdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e23b33;vertical-align:middle;margin-left:3px;box-shadow:0 0 0 2px #fff8}
 .rdot.ok{background:#2fbf4a}
 .chsec{font:800 13px var(--fb);color:var(--soft);margin:6px 2px -2px;text-transform:uppercase;letter-spacing:.5px}
+.msgq{width:100%;box-sizing:border-box;margin:2px 0 10px;border:2px solid var(--line);border-radius:16px;padding:12px 14px;font:700 16px var(--fb);background:var(--card,#fff);color:var(--ink);-webkit-user-select:text;user-select:text}
 .rkr .pinb{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;font-size:20px;filter:grayscale(1);opacity:.35}
 .rkr .pinb.on{filter:none;opacity:1;background:color-mix(in srgb,var(--acc) 12%,transparent)}
 .rkr.pinned{border-color:var(--acc)}
@@ -253,7 +254,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .maudb .wv i:nth-child(3n){height:40%}.maudb .wv i:nth-child(3n+1){height:80%}.maudb .wv i:nth-child(3n+2){height:60%}.maudb em{font-style:normal}
 .maudb.loading{opacity:.5}.maud{display:grid;gap:12px;justify-items:center;background:var(--card);color:var(--ink);padding:20px;border-radius:20px;width:min(360px,100%)}.maud audio{width:100%}.maud small{text-align:center;font-weight:700;color:var(--soft)}
 </style>`);
-const VERSION = 'V60'; // versión de la app: se ve en el inicio
+const VERSION = 'V61'; // versión de la app: se ve en el inicio
 const fixId = id => id === 'comecocos' ? 'comepanes' : id; // IQbirds antes se llamaba «comecocos»
 const fixRep = r => { if (r && r.game === 'comecocos') r.game = 'comepanes'; if (r?.r?.game === 'comecocos') r.r.game = 'comepanes'; return r; };
 const GAMES = [
@@ -947,14 +948,23 @@ async function mensajes() {
   const byLast = (a, b) => (b.last?.at || 0) - (a.last?.at || 0) || a.u.name.localeCompare(b.u.name);
   const row = c => { const on = pins.includes(c.u.k);
     return `<button class="rkr ${on ? 'pinned' : ''} ${c.unread ? 'hasunr' : ''}" data-ch="${esc(c.u.k)}"><span class="av" style="background:${avCol(c.u.k)}">${ini(c.u.name)}</span><span class="tx"><b>${esc(c.u.name)}</b><small>${c.last ? `${c.last.from === me ? 'Tú: ' : ''}${esc(plainMsg(c.last).slice(0, 40))}${plainMsg(c.last).length > 40 ? '…' : ''} · ${df.format(new Date(c.last.at))}${c.seen != null ? ` <i class="rdot ${c.seen ? 'ok' : ''}"></i>` : ''}` : 'Sin mensajes todavía'}</small></span>${c.unread ? `<em class="unr">${c.unread}</em>` : ''}<span class="pinb ${on ? 'on' : ''}" data-pin="${esc(c.u.k)}" role="button" aria-label="${on ? 'Quitar el pin' : 'Fijar arriba'}">📌</span></button>`; };
+  // la lista solo enseña las conversaciones que ya tienen mensajes (o fijadas), las más recientes arriba; con 🔎 se busca a cualquier jugador
+  let q = '';
+  const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  $('#sheet').innerHTML = `<div class="rk"><h2>💬 Mensajes</h2><p class="note" style="text-align:left;margin-top:0">Busca a alguien para escribirle. Toca 📌 para fijar hasta 3 chats arriba (y otra vez para quitarlo). En tus mensajes: <i class="rdot ok"></i> leído · <i class="rdot"></i> sin leer.</p>
+    ${C.length ? `<input id="msgQ" class="msgq" type="search" placeholder="🔎 Buscar a una persona del juego…" autocomplete="off">` : ''}<div id="msgL"></div>
+    <div class="acts"><button class="btn" data-close>Cerrar</button></div></div>`;
   function draw() {
     pins = (ls.get(PK, null) || []).filter(x => C.some(c => c.u.k === x)).slice(0, 3);
-    const P = pins.map(x => C.find(c => c.u.k === x)), rest = C.filter(c => !pins.includes(c.u.k)), N = rest.filter(c => c.unread).sort(byLast), O = rest.filter(c => !c.unread).sort(byLast);
-    const sec = (t, L) => L.length ? `<div class="chsec">${t}</div>${L.map(row).join('')}` : '';
-    $('#sheet').innerHTML = `<div class="rk"><h2>💬 Mensajes</h2><p class="note" style="text-align:left;margin-top:0">Deja un mensaje a cualquiera que juegue a IQMe. Toca 📌 para fijar hasta 3 chats arriba (y otra vez para quitarlo). En tus mensajes: <i class="rdot ok"></i> leído · <i class="rdot"></i> sin leer.</p>
-      ${C.length ? `<div class="rkl">${sec('📌 Fijados', P)}${sec('🔴 Sin leer', N)}${sec(P.length || N.length ? '💬 Todos' : '', O)}</div>` : '<p class="note">Todavía no hay más jugadores en IQMe.</p>'}
-      <div class="acts"><button class="btn" data-close>Cerrar</button></div></div>`;
-    document.querySelectorAll('#sheet [data-ch]').forEach(b => b.onclick = e => {
+    let html;
+    if (!C.length) html = '<p class="note">Todavía no hay más jugadores en IQMe.</p>';
+    else if (q) { const F = C.filter(c => norm(c.u.name).includes(q) || norm(c.u.k).includes(q)).sort(byLast);
+      html = F.length ? `<div class="rkl"><div class="chsec">🔎 Personas</div>${F.map(row).join('')}</div>` : '<p class="note">No hay nadie con ese nombre en IQMe.</p>'; }
+    else { const P = pins.map(x => C.find(c => c.u.k === x)), R2 = C.filter(c => c.last && !pins.includes(c.u.k)).sort(byLast);
+      const sec = (t, L) => L.length ? `${t ? `<div class="chsec">${t}</div>` : ''}${L.map(row).join('')}` : '';
+      html = P.length || R2.length ? `<div class="rkl">${sec(P.length ? '📌 Fijados' : '', P)}${sec(P.length ? '💬 Recientes' : '', R2)}</div>` : '<p class="note">Todavía no has hablado con nadie. Busca a una persona arriba y escríbele: así aparecerá aquí. 🙂</p>'; }
+    $('#msgL').innerHTML = html;
+    document.querySelectorAll('#msgL [data-ch]').forEach(b => b.onclick = e => {
       const pin = e.target.closest('[data-pin]');
       if (pin) { e.stopPropagation(); const x = pin.dataset.pin, L = ls.get(PK, null) || [];
         if (L.includes(x)) { ls.set(PK, L.filter(y => y !== x)); sound('tap'); }
@@ -963,6 +973,7 @@ async function mensajes() {
         store.setProg(me, 'chatpins', { list: ls.get(PK, []) }).catch(() => {}); return draw(); }
       const c = C.find(x => x.u.k === b.dataset.ch); if (c) openChat(c.u.k, c.u.name); });
   }
+  $('#msgQ')?.addEventListener('input', e => { q = norm(e.target.value.trim()); draw(); });
   draw();
 }
 // si hay mensajes sin leer, el saludo «¡Hola, …!» brilla; al tocarlo se abren los mensajes. Se vuelve a mirar cada minuto y medio en el inicio

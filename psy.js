@@ -436,6 +436,7 @@ const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? '');
 
 // qué número mira el psicólogo en cada juego para compararte contigo misma
 const MET = {
+  busca3: [{ f: r => r.fails, low: 1, n: 'fallos', same: (a, b) => a.level === b.level }, { f: r => r.secs, low: 1, t: 1, same: (a, b) => a.level === b.level }],
   park: [{ f: r => r.moves - r.optimal, low: 1, n: 'movimientos de más', same: (a, b) => a.level === b.level }, { f: r => r.secs, low: 1, t: 1, same: (a, b) => a.level === b.level }],
   c4: [{ f: r => r.centerPct, low: 0, pc: 1, lbl: 'Fichas en el centro' }, { f: r => r.secs, low: 1, t: 1 }],
   stroop: [{ f: r => r.mean, low: 1, n: 'milisegundos por palabra' }, { f: r => r.acc, low: 0, pc: 1, lbl: 'Aciertos' }],
@@ -559,6 +560,7 @@ const n0 = v => Math.round(+v || 0);
 const pl = (n, a, b) => `${n} ${n === 1 ? a : (b || a + 's')}`;
 // en qué franja ha ido la partida: top (muy bien) · mid (normal) · low (regular)
 const BAND = {
+  busca3: r => { const e = r.trios / Math.max(1, r.trios + r.fails); return e >= .5 ? 'top' : e < .25 ? 'low' : 'mid'; },
   pelotas: r => { const m = r.moves / Math.max(1, r.kinds); return m <= 6 && r.bad <= 2 ? 'top' : m > 10 || r.bad > 8 ? 'low' : 'mid'; },
   park: r => r.stars >= 3 ? 'top' : r.stars <= 1 ? 'low' : 'mid',
   c4: r => r.outcome === 'win' ? (r.missedBlocks ? 'mid' : 'top') : r.outcome === 'draw' ? 'mid' : 'low',
@@ -695,6 +697,7 @@ const OBS = {
 
 // curiosidades de psicología de cada juego (para que se entienda qué entrena)
 const SCI = {
+  busca3: ['Buscar tríos entrena la memoria de trabajo visoespacial: recordar QUÉ número hay y DÓNDE está.', 'Con tres iguales la memoria trabaja más que con parejas: hay que sostener dos posiciones mientras buscas la tercera.', 'Decir en voz baja «el 5 está en la esquina» ayuda a guardar la posición: la memoria verbal echa una mano a la visual.'],
   pelotas: ['Ordenar por colores activa la planificación: el mismo músculo mental que usas para organizar una mudanza.', 'Este tipo de juegos se usan en estudios de «funciones ejecutivas»: planificar, inhibir impulsos y cambiar de estrategia.', 'Antes de cada movimiento tu cerebro simula el siguiente. Eso se llama pensamiento prospectivo, y es oro.', 'La sensación de alivio al ver un tubo completo es dopamina en estado puro: el cerebro premia el orden.'],
   park: ['Desatascar coches es planificación pura: pensar «para mover este, antes tengo que mover aquel».', 'Este juego viene de un rompecabezas de los años 70, el «Rush Hour», y se usa para estudiar cómo planificamos.', 'Ver la solución hacia atrás (desde la salida hasta el coche) es una estrategia que usan los expertos.'],
   c4: ['El cuatro en raya entrena la «teoría de la mente»: ponerte en la cabeza del otro.', 'Matemáticamente, quien empieza por el centro y juega perfecto, gana siempre. Por eso el centro es oro.', 'Atacar y defender a la vez es de lo más exigente para la memoria de trabajo.'],
@@ -750,10 +753,30 @@ function componer(r, name, rep, band) {
   return rep;
 }
 
+function busca3(r, name) {
+  const lvl = { facil: 'Fácil', medio: 'Intermedio', dificil: 'Difícil' }[r.level] || r.level, e = r.trios / Math.max(1, r.trios + r.fails); // tríos por intento
+  const chips = [`${r.score} puntos`, lvl, `${r.trios} tríos`, `${pl(r.fails, 'fallo')}`, `Tiempo: ${mmss(r.secs)}`]; if (r.traps) chips.push(`💣 ${r.traps}`); if (r.helps) chips.push(`💡 ${r.helps}`);
+  let verdict, text, smile;
+  if (e >= .5) {
+    verdict = pick(['Memoria de lince', 'Ojo de halcón para los números', 'Archivadora profesional']);
+    text = `${name}, has encontrado los ${r.trios} tríos en ${mmss(r.secs)} con solo ${pl(r.fails, 'fallo')}. Buscar tres iguales es más difícil que buscar parejas: hay que sostener en la cabeza dónde estaba cada número mientras sigues abriendo casillas. Eso es memoria de trabajo visoespacial en plena forma.${r.record ? ' ¡Y es tu récord!' : ''} Lo que no gusta oír: cuando vas tan bien, a veces abres deprisa y te saltas lo que ya habías visto.`;
+    smile = pick(['Lo bueno: tu cabeza funciona como un mapa con chinchetas. 📍', 'Lo bueno: con esta memoria, el súper sin lista es pan comido. 🛒']);
+  } else if (e >= .25) {
+    verdict = pick(['Buena memoria, con algún despiste', 'Rastreadora de tríos']);
+    text = `Has encontrado los ${r.trios} tríos con ${pl(r.fails, 'fallo')}, en ${mmss(r.secs)}. Es un resultado normal: recordar la posición de tantos números a la vez satura la memoria de trabajo (cabe poco: unas 4-7 cosas). Lo que no gusta oír: si abres sin plan, el cerebro no tiene tiempo de «guardar» lo que ve. Truco: antes de abrir la tercera, dite en voz baja «el 7 está arriba a la izquierda».`;
+    smile = pick(['Lo bueno: este juego mejora mucho con dos o tres partidas seguidas. 🌱', 'Lo bueno: cada fallo te dejó una pista para la siguiente. 🔎']);
+  } else {
+    verdict = pick(['Exploradora sin mapa', 'Hoy los números jugaban al escondite']);
+    text = `Hoy han hecho falta ${pl(r.fails, 'intento fallido', 'intentos fallidos')} para los ${r.trios} tríos. No habla de tu inteligencia, sino de la atención del momento: el cansancio y las prisas la bajan muchísimo. Lo que no gusta oír: abrir casillas al azar es como buscar las llaves sin mirar. Para la próxima, ve más despacio y fíjate en cada número antes de que se cierre.`;
+    smile = pick(['Lo bueno: la constancia te ha llevado al final. Eso también es inteligencia. 💪', 'Lo bueno: el cerebro aprende más de los errores que de los aciertos. Hoy has aprendido un montón. 😄']);
+  }
+  if (r.traps) text += ` Has pisado ${pl(r.traps, 'trampa')} 💣.`;
+  return { title: 'BusCa3', verdict, text, smile, chips };
+}
 export function makeReport(r, name, me) {
   if (r && r.game === 'comecocos') r = { ...r, game: 'comepanes' }; // IQbirds antes se llamaba «comecocos»
   const ctx = contexto(r, me);
-  const rep = ({ caras, cartas, comepanes, mastermind, sopa, puzle, marcianos, park, c4, damas, stroop, reflex, oca, parejas, sudoku, pelotas, solitario, parchis, tetris, candy, ingenio, crucigrama })[r.game](r, name);
+  const rep = ({ busca3, caras, cartas, comepanes, mastermind, sopa, puzle, marcianos, park, c4, damas, stroop, reflex, oca, parejas, sudoku, pelotas, solitario, parchis, tetris, candy, ingenio, crucigrama })[r.game](r, name);
   if (r.game === 'ingenio' && r.modo === 'evaluacion') return rep;
   try { const band = BAND[r.game]?.(r) || 'mid'; componer(r, name, rep, band); } catch (e) { /* si algo falla, queda el informe de siempre */ }
   const extra = spice(r, ctx).join(' ');

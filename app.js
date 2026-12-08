@@ -223,7 +223,7 @@ const state = { me: null, custom: ls.get('iqme.custom', null) || { ...DEF_CUSTOM
 setSkin(state.skin);
 
 /* ---------- JUEGOS ---------- */
-const VERSION = 'V43'; // versión de la app: se ve en el inicio
+const VERSION = 'V46'; // versión de la app: se ve en el inicio
 const GAMES = [
   { id: 'park', short: 'Saca el coche rojo', name: 'Atasco', sub: 'Saca tu coche rojo del parking', tag: 'Pensar', c: '#2ec4b6', mod: './park.js' },
   { id: 'damas', short: 'Tablero 3D: máquina, móvil u online', name: 'Damas', sub: 'Tablero de madera en 3D, contra IQMe, en el móvil u online', tag: 'Pensar', c: '#8a4b2a', mod: './damas.js' },
@@ -241,7 +241,7 @@ const GAMES = [
   { id: 'crucigrama', short: 'Arrastra las letras', name: 'Crucigrama', sub: 'Tres niveles, contra el reloj', tag: 'Memorizar', c: '#1d5f63', mod: './crucigrama.js' },
   { id: 'puzle', short: 'Sola, a dos u online', name: 'Puzle deslizante', sub: 'Recompón la foto contra el reloj', tag: 'Pensar', c: '#1d5f63', mod: './puzle.js' },
   { id: 'cartas', short: 'Contra la máquina u online', name: 'IQMe', sub: 'El juego de cartas: quédate sin cartas antes que nadie', tag: 'Divertirse', c: '#1d5f63', mod: './cartas.js' },
-  { id: 'comecocos', short: 'Sola o a dos', name: 'IQbirds', sub: 'Come pipas y escapa de los gatitos', tag: 'Divertirse', c: '#121a38', mod: './comecocos.js' },
+  { id: 'comecocos', short: 'Sola, a dos u online', name: 'IQbirds', sub: 'Come migas de pan y escapa de las urracas', tag: 'Divertirse', c: '#121a38', mod: './comecocos.js' },
   { id: 'mastermind', short: 'Sola u online', name: 'IQMint', sub: 'Descubre el código secreto de colores', tag: 'Pensar', c: '#3a2d4f', mod: './mastermind.js' },
   { id: 'caras', short: 'Sola u online', name: 'IQCaras', sub: 'Adivina la cara escondida con preguntas', tag: 'Pensar', c: '#7a5a32', mod: './caras.js' },
   { id: 'sopa', short: 'Temas, sola o con amigos', name: 'Sopa de letras', sub: 'Encuentra las palabras escondidas', tag: 'Memorizar', c: '#8a3a2a', mod: './sopa.js' },

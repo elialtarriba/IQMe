@@ -242,7 +242,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .maudb .wv i:nth-child(3n){height:40%}.maudb .wv i:nth-child(3n+1){height:80%}.maudb .wv i:nth-child(3n+2){height:60%}.maudb em{font-style:normal}
 .maudb.loading{opacity:.5}.maud{display:grid;gap:12px;justify-items:center;background:var(--card);color:var(--ink);padding:20px;border-radius:20px;width:min(360px,100%)}.maud audio{width:100%}.maud small{text-align:center;font-weight:700;color:var(--soft)}
 </style>`);
-const VERSION = 'V50'; // versión de la app: se ve en el inicio
+const VERSION = 'V52'; // versión de la app: se ve en el inicio
 const fixId = id => id === 'comecocos' ? 'comepanes' : id; // IQbirds antes se llamaba «comecocos»
 const fixRep = r => { if (r && r.game === 'comecocos') r.game = 'comepanes'; if (r?.r?.game === 'comecocos') r.r.game = 'comepanes'; return r; };
 const GAMES = [
@@ -754,7 +754,14 @@ async function cleanMedia(pair, D) { // fotos y vídeos de más de 5 días: se b
   const now = Date.now(), old = (D?.msgs || []).filter(m => (m.kind === 'img' || m.kind === 'vid' || m.kind === 'aud') && !m.gone && now - m.at > MEDIA_MS); if (!old.length) return false;
   for (const m of old) { await dropMedia(pair, m); m.gone = 1; m.thumb = ''; } return true;
 }
-const audExt = t => /mp4|m4a|aac/.test(t || '') ? 'm4a' : /ogg/.test(t || '') ? 'ogg' : 'webm';
+const audExt = t => /mpeg|mp3/.test(t || '') ? 'mp3' : /wav/.test(t || '') ? 'wav' : /mp4|m4a|aac/.test(t || '') ? 'm4a' : /ogg/.test(t || '') ? 'ogg' : 'webm';
+// MP3: se usa lame.min.js (LAME, licencia LGPL), que se carga solo cuando hace falta
+let lameP = null;
+const loadLame = () => lameP || (lameP = new Promise((ok, ko) => { if (window.lamejs?.Mp3Encoder) return ok(window.lamejs);
+  const s = document.createElement('script'); s.src = 'lame.min.js'; s.onload = () => window.lamejs?.Mp3Encoder ? ok(window.lamejs) : (lameP = null, ko()); s.onerror = () => { lameP = null; ko(); }; document.head.appendChild(s); }));
+async function toMp3(pcm16, rate) { const L = await loadLame(), enc = new L.Mp3Encoder(1, rate, 48), parts = [];
+  for (let i = 0; i < pcm16.length; i += 1152) { const b = enc.encodeBuffer(pcm16.subarray(i, i + 1152)); if (b.length) parts.push(b); }
+  const e = enc.flush(); if (e.length) parts.push(e); return new Blob(parts, { type: 'audio/mpeg' }); }
 async function saveMedia(src, kind, name) { // en iPhone/iPad: menú de compartir → «Guardar imagen» / «Guardar vídeo» / «Guardar en Archivos»
   try { const bl = src instanceof Blob ? src : await (await fetch(src)).blob(), f = new File([bl], name, { type: bl.type || (kind === 'vid' ? 'video/mp4' : kind === 'aud' ? 'audio/mp4' : 'image/jpeg') });
     if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; }
@@ -835,15 +842,26 @@ async function openChat(k, name) {
       let url = src; if (m.kind === 'vid' || m.kind === 'aud') { const bl = await (await fetch(src)).blob(); url = URL.createObjectURL(bl); }
       mediaViewer(url, m.kind, `IQMe-${m.kind === 'img' ? 'foto' : m.kind === 'aud' ? 'audio' : 'video'}-${m.mid}.${m.kind === 'img' ? 'jpg' : m.kind === 'aud' ? audExt(m.mime) : 'mp4'}`);
     } catch { toast('Ese archivo ya no está (se borró a los 5 días)'); } finally { b.classList.remove('loading'); } };
-  // 🎙️ audios: se graba mientras mantienes pulsado; al soltar se queda a la vista para escucharlo, enviarlo, guardarlo o descartarlo
+  // 🎙️ audios: se graba mientras mantienes pulsado; al soltar se queda a la vista para escucharlo, enviarlo, guardarlo o descartarlo.
+  // Se graba el sonido del micrófono directamente y se guarda como WAV: así funciona igual en iPhone y en Android
+  // (la grabadora del navegador, en iPhone, a veces da archivos vacíos).
   if ($('#chMic')) {
-    const mic = $('#chMic'), box = $('#chRec'), AUD_MAX = 120; let rec = null, stream = null, chunks = [], t0 = 0, tick = 0, held = false, draft = null;
+    const mic = $('#chMic'), box = $('#chRec'), AUD_MAX = 120, RATE = 16000; let actx = null, stream = null, srcN = null, proc = null, pcm = [], t0 = 0, tick = 0, held = false, recording = false, draft = null;
     const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     const show = h => { box.innerHTML = h; box.classList.toggle('hide', !h); };
-    const off = () => { clearInterval(tick); tick = 0; mic.classList.remove('rec'); stream?.getTracks().forEach(t => t.stop()); stream = null; };
+    const off = () => { clearInterval(tick); tick = 0; recording = false; mic.classList.remove('rec');
+      try { srcN?.disconnect(); proc?.disconnect(); } catch {} srcN = proc = null;
+      stream?.getTracks().forEach(t => t.stop()); stream = null; try { actx?.close(); } catch {} actx = null; };
+    const wav = (chunks, inRate) => { // junta lo grabado, lo pasa a 16 kHz y lo guarda como WAV
+      const len = chunks.reduce((n, c) => n + c.length, 0), all = new Float32Array(len); let o = 0; chunks.forEach(c => { all.set(c, o); o += c.length; });
+      const k = inRate / RATE, n = Math.floor(len / k), out = new Int16Array(n); let peak = 0;
+      for (let i = 0; i < n; i++) { const a0 = Math.floor(i * k), a1 = Math.min(len, Math.floor((i + 1) * k)); let s = 0; for (let j = a0; j < a1; j++) s += all[j]; s /= Math.max(1, a1 - a0); peak = Math.max(peak, Math.abs(s)); out[i] = Math.max(-1, Math.min(1, s)) * 0x7fff; }
+      const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), w = (p, t) => [...t].forEach((c, q) => v.setUint8(p + q, c.charCodeAt(0)));
+      w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, RATE, true); v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+      new Int16Array(buf, 44).set(out); return { blob: new Blob([buf], { type: 'audio/wav' }), pcm: out, dur: Math.round(n / RATE), peak }; };
     const discard = () => { if (draft?.url) URL.revokeObjectURL(draft.url); draft = null; show(''); };
     const preview = () => { const d = draft;
-      show(`<div class="rq"><b>🎙️ Tu audio (${mmss(d.dur)})</b><small>Escúchalo antes de enviarlo</small></div><audio src="${d.url}" controls></audio>
+      show(`<div class="rq"><b>🎙️ Tu audio (${mmss(d.dur)})</b><small>Escúchalo antes de enviarlo</small></div><audio src="${d.url}" controls preload="auto"></audio>
         <div class="rb"><button type="button" class="btn" data-ra="send">➤ Enviar</button><button type="button" class="btn ghost" data-ra="save">⬇️ Guardar</button><button type="button" class="btn ghost rdel" data-ra="drop">🗑️ Descartar</button></div>
         <small class="rn">⏳ Los audios también se borran solos a los ${MEDIA_DAYS} días. Si lo quieres conservar, pulsa «Guardar».</small>`);
       box.querySelectorAll('[data-ra]').forEach(b => b.onclick = async () => { const a = b.dataset.ra; box.querySelector('audio')?.pause();
@@ -853,25 +871,32 @@ async function openChat(k, name) {
           try { up(true, '🎙️ Enviando el audio…', .1); const data = await readAsDataURL(dd.blob), n = await putMedia(pair, mid, data, p => up(true, null, .1 + p * .9));
             await push({ from: me, name: state.me.name, kind: 'aud', mid, n, dur: dd.dur, mime: dd.mime, text: '', at: Date.now() });
           } catch { toast('📶 No se ha podido enviar. Comprueba internet.'); } finally { up(false); } } }); };
-    const stopRec = () => { held = false; if (rec && rec.state === 'recording') rec.stop(); else off(); };
+    loadLame().catch(() => {}); // se prepara el MP3 mientras tanto
+    const stopRec = async () => { held = false; if (!recording) return off();
+      const inRate = actx?.sampleRate || 48000, chunks = pcm; pcm = []; const secs = (Date.now() - t0) / 1000; off();
+      if (secs < .8 || !chunks.length) { show(''); return toast('🎙️ Mantén pulsado el botón mientras hablas'); }
+      const r = wav(chunks, inRate); let blob = r.blob; show('<div class="rq"><b>🎙️ Preparando el audio…</b></div>');
+      try { blob = await toMp3(r.pcm, RATE); } catch { /* si no se puede hacer MP3, se queda en WAV */ }
+      draft = { blob, url: URL.createObjectURL(blob), dur: Math.max(1, r.dur), mime: blob.type }; preview();
+      if (r.peak < .01) toast('🎙️ Casi no se oye nada. ¿Está el micrófono tapado o silenciado?'); };
     const startRec = async () => {
-      if (draft) return toast('Primero envía o descarta el audio que tienes'); held = true;
-      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { held = false; return toast('🎙️ Este móvil no deja grabar audios desde aquí'); }
-      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-      catch { held = false; return toast('🎙️ Necesito permiso para usar el micrófono. Actívalo en los ajustes del navegador.'); }
+      if (draft) return toast('Primero envía o descarta el audio que tienes'); if (held) return; held = true;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!navigator.mediaDevices?.getUserMedia || !AC) { held = false; return toast('🎙️ Este móvil no deja grabar audios desde aquí'); }
+      try { actx = new AC(); actx.resume?.(); } catch { held = false; return toast('🎙️ No se ha podido preparar el micrófono'); } // se crea dentro de la pulsación (lo pide el iPhone)
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+      catch { held = false; off(); return toast('🎙️ Necesito permiso para usar el micrófono. Actívalo en los ajustes del navegador.'); }
       if (!held) { off(); return toast('🎙️ Listo. Ahora mantén pulsado 🎙️ mientras hablas y suelta para parar.'); } // la primera vez, el permiso interrumpe la pulsación
-      const mime = ['audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
-      try { rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); } catch { rec = new MediaRecorder(stream); }
-      chunks = []; rec.ondataavailable = e => e.data?.size && chunks.push(e.data);
-      rec.onstop = () => { const dur = Math.round((Date.now() - t0) / 1000), type = rec.mimeType || mime || 'audio/mp4'; off();
-        if (dur < 1 || !chunks.length) { show(''); return toast('🎙️ Mantén pulsado el botón mientras hablas'); }
-        const blob = new Blob(chunks, { type }); draft = { blob, url: URL.createObjectURL(blob), dur, mime: type }; preview(); };
-      rec.start(250); t0 = Date.now(); mic.classList.add('rec'); sound('tap'); try { navigator.vibrate && navigator.vibrate(20); } catch {}
+      try { if (actx.state !== 'running') await actx.resume(); } catch {}
+      srcN = actx.createMediaStreamSource(stream); proc = actx.createScriptProcessor(4096, 1, 1); pcm = [];
+      proc.onaudioprocess = e => { if (recording) pcm.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+      srcN.connect(proc); proc.connect(actx.destination); // (sale en silencio: solo hace falta para que el iPhone entregue el sonido)
+      recording = true; t0 = Date.now(); mic.classList.add('rec'); try { navigator.vibrate && navigator.vibrate(20); } catch {}
       show(`<div class="rq"><b><i class="rdot"></i> Grabando… <span id="chRt">0:00</span></b><small>Suelta el botón para parar (máximo ${AUD_MAX / 60} minutos)</small></div>`);
       tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000), e = $('#chRt'); if (e) e.textContent = mmss(s); if (s >= AUD_MAX) stopRec(); }, 250);
     };
     mic.addEventListener('pointerdown', e => { e.preventDefault(); try { mic.setPointerCapture(e.pointerId); } catch {} startRec(); });
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => mic.addEventListener(ev, () => { if (held || rec?.state === 'recording') stopRec(); }));
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => mic.addEventListener(ev, () => { if (held || recording) stopRec(); }));
     mic.addEventListener('contextmenu', e => e.preventDefault());
     mic.onclick = e => e.preventDefault();
   }

@@ -328,17 +328,17 @@ function mastermind(r, name) {
   return { title: 'IQMint · ' + r.level, verdict, text, smile, chips };
 }
 
-function comecocos(r, name) {
-  const chips = [`${r.score} puntos`, `Nivel ${r.level}`, `Tiempo: ${mmss(r.secs)}`, `${r.cats} gatitos pillados`]; if (r.opponent) chips.push(`${r.opponent}: ${r.score2}`);
+function comepanes(r, name) {
+  const chips = [`${r.score} puntos`, `Nivel ${r.level}`, `Tiempo: ${mmss(r.secs)}`, `${r.cats} gusanos comidos`]; if (r.opponent) chips.push(`${r.opponent}: ${r.score2}`);
   let verdict, text, smile;
-  if (r.mode === 'duo') {
-    if (r.outcome === 'win') { verdict = pick(['Reina del laberinto', 'Pajarito veloz']); text = `${name}, has ganado a ${r.opponent} por ${r.score} a ${r.score2}. En IQbirds hay que planificar la ruta, vigilar a los gatitos y decidir rápido en cada cruce: atención dividida y orientación espacial a la vez. Lo que no gusta oír: por ir a por las pipas del otro, a veces te metes en pasillos sin salida.`; smile = pick(['Lo bueno: hoy los gatitos se han quedado con hambre. 🐦', 'Lo bueno: reflejos, risas y victoria. Combinación perfecta. 🏆']); }
+  if (r.opponent) {
+    if (r.outcome === 'win') { verdict = pick(['Reina del laberinto', 'Pajarito veloz']); text = `${name}, has ganado a ${r.opponent} por ${r.score} a ${r.score2}. En IQbirds hay que planificar la ruta, vigilar a las urracas y decidir rápido en cada cruce: atención dividida y orientación espacial a la vez. Lo que no gusta oír: por ir a por las migas de la otra, a veces te metes en pasillos sin salida.`; smile = pick(['Lo bueno: hoy las urracas se han quedado con hambre. 🐦', 'Lo bueno: reflejos, risas y victoria. Combinación perfecta. 🏆']); }
     else if (r.outcome === 'draw') { verdict = 'Empate de altura'; text = `${r.score} a ${r.score2}: empate en el laberinto.`; smile = 'Lo bueno: nadie se va a casa enfadado. 🤝'; }
-    else { verdict = pick(['Te faltaron pipas', 'Hoy ganaban los gatitos']); text = `Esta vez ${r.opponent} ha hecho más puntos (${r.score2} a ${r.score}). Truco: las estrellas valen mucho más si te comes a los gatitos asustados justo después.`; smile = pick(['Lo bueno: la revancha está a un botón. 💪', 'Lo bueno: perder en IQbirds es de lo más sano que hay. 😄']); }
+    else { verdict = pick(['Te faltaron migas', 'Hoy ganaban las urracas']); text = `Esta vez ${r.opponent} ha hecho más puntos (${r.score2} a ${r.score}). Truco: las migas grandotas valen mucho más si te comes a los gusanos justo después.`; smile = pick(['Lo bueno: la revancha está a un botón. 💪', 'Lo bueno: perder en IQbirds es de lo más sano que hay. 😄']); }
   } else {
     const bien = r.level >= 3 || r.score >= 3000;
-    verdict = bien ? pick(['Navegante experta', 'Mapa mental de lujo', 'Escapista profesional']) : pick(['Aprendiz de laberintos', 'Los gatitos iban rápidos']);
-    text = `${name}, has hecho ${r.score} puntos y has llegado al nivel ${r.level}${r.cats ? `, pillando ${r.cats} gatito${r.cats > 1 ? 's' : ''}` : ''}. Moverte por un laberinto mientras te persiguen entrena la orientación espacial, la planificación y la velocidad de decisión. ${r.record ? '¡Y es tu récord! ' : ''}Lo que no gusta oír: ${bien ? 'cuando vas bien, te confías y entras en pasillos sin salida.' : 'conviene guardar las estrellas para cuando los gatitos estén cerca.'}`;
+    verdict = bien ? pick(['Navegante experta', 'Mapa mental de lujo', 'Escapista profesional']) : pick(['Aprendiz de laberintos', 'Las urracas iban rápidas']);
+    text = `${name}, has hecho ${r.score} puntos y has llegado al nivel ${r.level}${r.cats ? `, comiendo ${r.cats} gusano${r.cats > 1 ? 's' : ''}` : ''}. Moverte por un laberinto mientras te persiguen entrena la orientación espacial, la planificación y la velocidad de decisión. ${r.record ? '¡Y es tu récord! ' : ''}Lo que no gusta oír: ${bien ? 'cuando vas bien, te confías y entras en pasillos sin salida.' : 'conviene guardar las migas grandotas para cuando las urracas estén cerca.'}`;
     smile = pick(['Lo bueno: el pajarito ha comido bien hoy. 🐦', 'Lo bueno: este juego es un clásico de los 80 reinventado. Estás en buena compañía. 👾']);
   }
   return { title: 'IQbirds', verdict, text, smile, chips };
@@ -450,7 +450,7 @@ const MET = {
   candy: [{ f: r => r.pts, low: 0, n: 'puntos', same: (a, b) => a.level === b.level }],
   crucigrama: [{ f: r => r.secs, low: 1, t: 1, same: (a, b) => a.level === b.level }, { f: r => r.errs, low: 1, n: 'fallos', same: (a, b) => a.level === b.level }],
   puzle: [{ f: r => r.secs, low: 1, t: 1, same: (a, b) => a.lv === b.lv && a.mode === 'solo' && b.mode === 'solo' }, { f: r => r.moves, low: 1, n: 'movimientos', same: (a, b) => a.lv === b.lv && a.mode === 'solo' && b.mode === 'solo' }],
-  comecocos: [{ f: r => r.score, low: 0, n: 'puntos', same: (a, b) => a.mode === b.mode }],
+  comepanes: [{ f: r => r.score, low: 0, n: 'puntos', same: (a, b) => a.mode === b.mode }],
   caras: [{ f: r => r.pts, low: 0, n: 'puntos', same: (a, b) => a.lv === b.lv && a.mode === 'solo' && b.mode === 'solo' }],
   mastermind: [{ f: r => r.tries, low: 1, n: 'intentos', same: (a, b) => a.lv === b.lv && a.mode === 'solo' && b.mode === 'solo' }],
   sopa: [{ f: r => r.secs, low: 1, t: 1, same: (a, b) => a.lv === b.lv && a.mode === 'solo' && b.mode === 'solo' }],
@@ -511,7 +511,7 @@ const GS = {
   marcianos: ['Lo bueno: los marcianitos son el gimnasio de los reflejos desde 1978. 👾', 'Lo bueno: hoy has defendido el planeta sin salir del sofá. 🌍'],
   ingenio: ['Lo bueno: buscar la pieza que falta es justo lo que hacemos cada día con los problemas. 🧩', 'Lo bueno: tu cabeza ha hecho flexiones de lógica. 💪'],
 };
-const RES = { caras: r => r.outcome, cartas: r => r.outcome, comecocos: r => r.mode === 'duo' ? r.outcome : null, mastermind: r => r.outcome, sopa: r => r.mode === 'solo' ? null : r.outcome, puzle: r => r.mode === 'solo' ? null : r.outcome, marcianos: r => r.outcome, c4: r => r.outcome, oca: r => r.outcome, parejas: r => r.outcome, parchis: r => r.outcome, solitario: r => (r.won ? 'win' : 'lose') };
+const RES = { caras: r => r.outcome, cartas: r => r.outcome, comepanes: r => r.opponent ? r.outcome : null, mastermind: r => r.outcome, sopa: r => r.mode === 'solo' ? null : r.outcome, puzle: r => r.mode === 'solo' ? null : r.outcome, marcianos: r => r.outcome, c4: r => r.outcome, oca: r => r.outcome, parejas: r => r.outcome, parchis: r => r.outcome, solitario: r => (r.won ? 'win' : 'lose') };
 
 // guarda la partida para la próxima comparación y calcula el contexto
 function contexto(r, me) {
@@ -574,7 +574,7 @@ const BAND = {
   sopa: r => r.outcome === 'lose' ? 'low' : !r.hints && !r.misses ? 'top' : 'mid',
   caras: r => r.outcome !== 'win' ? 'low' : r.qs <= Math.ceil(Math.log2(r.faces || 20)) + 1 && !r.wrong ? 'top' : 'mid',
   mastermind: r => r.outcome === 'win' ? (r.tries <= r.max / 2 ? 'top' : 'mid') : 'low',
-  comecocos: r => r.outcome === 'win' || r.level >= 3 ? 'top' : r.score < 300 ? 'low' : 'mid',
+  comepanes: r => r.outcome === 'win' || r.level >= 3 ? 'top' : r.score < 300 ? 'low' : 'mid',
   cartas: r => r.outcome === 'win' ? 'top' : r.left <= 2 ? 'mid' : 'low',
   tetris: r => r.lines >= 30 || r.tetris >= 2 ? 'top' : r.lines < 8 ? 'low' : 'mid',
   candy: r => r.five || r.chain >= 4 ? 'top' : r.bad > r.moves / 3 ? 'low' : 'mid',
@@ -665,10 +665,10 @@ const OBS = {
     o.push(P([`${r.tries} intentos de ${r.max} posibles.`, `Has usado ${r.tries} de tus ${r.max} intentos.`]));
     if (r.outcome === 'win' && r.tries <= 4) o.push('Eso ya roza la telepatía. 🔮');
     return o; },
-  comecocos: r => { const o = [];
+  comepanes: r => { const o = [];
     o.push(P([`${r.score} puntos y llegaste al nivel ${r.level}.`, `Nivel ${r.level}, ${r.score} puntos.`]));
-    if (r.cats) o.push(P([`Te has zampado ${pl(r.cats, 'gatito')} asustado${r.cats > 1 ? 's' : ''}. El pájaro se toma la revancha. 🐦`, `${pl(r.cats, 'gato')} cazado${r.cats > 1 ? 's' : ''} con el poder del grano dorado.`]));
-    else o.push('No te has comido ni un gato. Sabes que con el grano grande se dejan, ¿verdad? 😉');
+    if (r.cats) o.push(P([`Te has zampado ${pl(r.cats, 'gusano')}. El pajarito se toma la revancha. 🐦`, `${pl(r.cats, 'gusano')} cazado${r.cats > 1 ? 's' : ''} con el poder de la miga grandota.`]));
+    else o.push('No te has comido ni un gusano. Con la miga grandota, las urracas se vuelven gusanos, ¿lo sabías? 😉');
     return o; },
   cartas: r => { const o = [];
     o.push(r.outcome === 'win' ? P([`Te has quedado sin cartas en ${r.turns} turnos.`, `Mano vaciada en ${r.turns} turnos. Limpio.`]) : P([`Te han quedado ${pl(r.left, 'carta')} en la mano.`, `Acabaste con ${pl(r.left, 'carta')}. ${r.left <= 2 ? '¡Por un pelo!' : 'La mano pesaba.'}`]));
@@ -710,7 +710,7 @@ const SCI = {
   sopa: ['Buscar palabras entrena la atención selectiva: ver lo importante entre el ruido.', 'El cerebro lee por formas, no letra a letra. Por eso cuesta ver palabras al revés.', 'Las sopas de letras son gimnasia suave para la memoria de las palabras.'],
   caras: ['El cerebro tiene una zona especial solo para las caras: el área fusiforme.', 'Las mejores preguntas son las que parten el grupo por la mitad. Eso es pensar como un informático.', 'Categorizar (pelo, gafas, edad…) es como el cerebro organiza el mundo.'],
   mastermind: ['Mastermind se inventó en 1970 y los matemáticos demostraron que siempre se resuelve en 5 intentos o menos (con 4 huecos y 6 colores).', 'Cada pista es una hipótesis que se confirma o se descarta: método científico en miniatura.'],
-  comecocos: ['Los juegos de laberinto entrenan la orientación espacial y la anticipación.', 'Escapar mientras planificas el camino es atención dividida de nivel avanzado.'],
+  comepanes: ['Los juegos de laberinto entrenan la orientación espacial y la anticipación.', 'Escapar mientras planificas el camino es atención dividida de nivel avanzado.'],
   cartas: ['Los juegos de cartas rápidos entrenan la flexibilidad: cambiar de plan cuando cambia el color.', 'Acordarte de cantar «IQMe» a tiempo es memoria prospectiva: recordar hacer algo en el futuro.'],
   tetris: ['Hay estudios que dicen que el Tetris reduce los recuerdos intrusivos después de un susto.', 'Jugar al Tetris mejora la rotación mental: girar objetos en la cabeza.', 'El «efecto Tetris»: después de jugar mucho, ves piezas encajando hasta en las estanterías.'],
   candy: ['Ver combinaciones rápido entrena la percepción de patrones.', 'Los juegos de combinar colores relajan porque dan pequeñas recompensas continuas.'],
@@ -751,8 +751,9 @@ function componer(r, name, rep, band) {
 }
 
 export function makeReport(r, name, me) {
+  if (r && r.game === 'comecocos') r = { ...r, game: 'comepanes' }; // IQbirds antes se llamaba «comecocos»
   const ctx = contexto(r, me);
-  const rep = ({ caras, cartas, comecocos, mastermind, sopa, puzle, marcianos, park, c4, damas, stroop, reflex, oca, parejas, sudoku, pelotas, solitario, parchis, tetris, candy, ingenio, crucigrama })[r.game](r, name);
+  const rep = ({ caras, cartas, comepanes, mastermind, sopa, puzle, marcianos, park, c4, damas, stroop, reflex, oca, parejas, sudoku, pelotas, solitario, parchis, tetris, candy, ingenio, crucigrama })[r.game](r, name);
   if (r.game === 'ingenio' && r.modo === 'evaluacion') return rep;
   try { const band = BAND[r.game]?.(r) || 'mid'; componer(r, name, rep, band); } catch (e) { /* si algo falla, queda el informe de siempre */ }
   const extra = spice(r, ctx).join(' ');

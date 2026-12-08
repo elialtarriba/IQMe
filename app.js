@@ -165,6 +165,14 @@ async function fbAdapter(cfg) {
         await U.sendEmailVerification(au.currentUser).catch(() => {}); return 'sent';
       },
       async setPw(pw) { if (au.currentUser) await U.updatePassword(au.currentUser, pw); },
+      // cada jugador tiene su cuenta en Firebase (nombre + PIN); así las reglas saben quién es quién
+      playerIn: (email, pw) => U.signInWithEmailAndPassword(au, email, pw),
+      playerNew: (email, pw) => U.createUserWithEmailAndPassword(au, email, pw),
+      async dropMe() { try { await au.currentUser?.delete(); } catch { try { await U.signOut(au); } catch {} } },
+      async checkPw(email, pw) { await U.reauthenticateWithCredential(au.currentUser, U.EmailAuthProvider.credential(email, pw)); },
+      async createOther(email, pw) { // la administradora da de alta a alguien sin cerrar su propia sesión
+        const app2 = A.getApps().find(x => x.name === 'iqme-alta') || A.initializeApp(cfg, 'iqme-alta'), a2 = U.getAuth(app2);
+        await U.createUserWithEmailAndPassword(a2, email, pw); await U.signOut(a2); },
       resetMail: email => U.sendPasswordResetEmail(au, email),
     };
   } catch (e) { console.warn('Sin Firebase Auth', e); }
@@ -200,8 +208,8 @@ const store = {
   pend(type, k, f) { const p = ls.get('iqme.pend', null) || {}; p[type] = p[type] || {}; f(p[type]); ls.set('iqme.pend', p); },
   key(n) { return n.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'x'; },
   async hash(s) { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(v => v.toString(16).padStart(2, '0')).join(''); } catch { let h = 5381; for (const c of s) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return 'h' + h; } },
-  async getP(k) { if (this.cloud) { const s = await this.db.doc('players/' + k).get(); const d = s.exists ? s.data() : null; if (d) ls.set('iqme.p.' + k, d); return d; } return ls.get('iqme.p.' + k, null); },
-  async setP(k, v) { ls.set('iqme.p.' + k, v); if (this.cloud) return this.db.doc('players/' + k).set(v); if (this.offline) this.pend('players', k, o => { o[k] = v; }); },
+  async getP(k) { if (this.cloud) { const s = await this.db.doc('players/' + k).get(); const d = s.exists ? s.data() : null; if (d) ls.set('iqme.p.' + k, { ...ls.get('iqme.p.' + k, {}), ...d }); return d; } return ls.get('iqme.p.' + k, null); },
+  async setP(k, v) { ls.set('iqme.p.' + k, v); if (this.cloud) { const { hash, hash2, ...d } = v; return this.db.doc('players/' + k).set(this.where === 'firebase' ? d : v); } if (this.offline) this.pend('players', k, o => { o[k] = v; }); },
   // contraseñas legibles: solo en secrets/{k}, que las reglas de Firebase solo dejan leer a la administradora
   async getSecret(k) { if (this.cloud) { const s = await this.db.doc('secrets/' + k).get(); return s.exists ? s.data() : null; } return ls.get('iqme.s.' + k, null); },
   async setSecret(k, v) { if (this.cloud) return this.db.doc('secrets/' + k).set(v); ls.set('iqme.s.' + k, v); },
@@ -245,7 +253,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .maudb .wv i:nth-child(3n){height:40%}.maudb .wv i:nth-child(3n+1){height:80%}.maudb .wv i:nth-child(3n+2){height:60%}.maudb em{font-style:normal}
 .maudb.loading{opacity:.5}.maud{display:grid;gap:12px;justify-items:center;background:var(--card);color:var(--ink);padding:20px;border-radius:20px;width:min(360px,100%)}.maud audio{width:100%}.maud small{text-align:center;font-weight:700;color:var(--soft)}
 </style>`);
-const VERSION = 'V53'; // versión de la app: se ve en el inicio
+const VERSION = 'V60'; // versión de la app: se ve en el inicio
 const fixId = id => id === 'comecocos' ? 'comepanes' : id; // IQbirds antes se llamaba «comecocos»
 const fixRep = r => { if (r && r.game === 'comecocos') r.game = 'comepanes'; if (r?.r?.game === 'comecocos') r.r.game = 'comepanes'; return r; };
 const GAMES = [
@@ -268,7 +276,7 @@ const GAMES = [
   { id: 'comepanes', short: 'Sola, por turnos u online', name: 'IQbirds', sub: 'Come migas de pan y escapa de las urracas', tag: 'Divertirse', c: '#121a38', mod: './comepanes.js' },
   { id: 'mastermind', short: 'Sola u online', name: 'IQMint', sub: 'Descubre el código secreto de colores', tag: 'Pensar', c: '#3a2d4f', mod: './mastermind.js' },
   { id: 'caras', short: 'Sola u online', name: 'IQCaras', sub: 'Adivina la cara escondida con preguntas', tag: 'Pensar', c: '#7a5a32', mod: './caras.js' },
-  { id: 'busca3', short: 'Fácil, intermedio o difícil', name: 'BusCa3', sub: 'Encuentra los tríos de números iguales', tag: 'Memorizar', c: '#1d5f63', mod: './busca3.js' },
+  { id: 'busca3', short: 'Sola u online', name: 'BusCa3', sub: 'Encuentra los tríos de números iguales', tag: 'Memorizar', c: '#1d5f63', mod: './busca3.js' },
   { id: 'sopa', short: 'Temas, sola o con amigos', name: 'Sopa de letras', sub: 'Encuentra las palabras escondidas', tag: 'Memorizar', c: '#8a3a2a', mod: './sopa.js' },
   { id: 'marcianos', short: 'Sola o a dos', name: 'Marcianitos', sub: 'Defiende la Tierra y llega a la meta', tag: 'Divertirse', c: '#3a2a8a', mod: './marcianos.js' },
   { id: 'reflex', short: '¿Cuántos milisegundos?', name: 'Reflejos', sub: '¿Cuántos milisegundos tardas hoy?', tag: 'Evaluar', c: '#e63946', mod: './reflex.js' },
@@ -568,7 +576,11 @@ async function pinModal() {
       const a = $('#pinA').value, n = $('#pinN').value, n2 = $('#pinN2').value, M = $('#pinM');
       if (!/^\d{4}$/.test(n)) return M.textContent = 'El PIN nuevo tiene que ser de 4 números.'; if (n !== n2) return M.textContent = 'Los dos PIN nuevos no son iguales.';
       if (store.offline && !store.cloud) return M.textContent = '📶 Para cambiar el PIN hace falta internet.';
-      try { const p = await store.getP(k); if (!p || p.hash !== await store.hash('iqme|' + k + '|' + a)) return M.textContent = 'El PIN de ahora no es correcto.';
+      try { const p = await store.getP(k); if (!p) return M.textContent = 'No he podido leer tu ficha. Comprueba internet.';
+        if (fbLive()) { const au = store.db.auth;
+          if (k === ADMIN.k) { const s = await store.getSecret(k).catch(() => null); if (s?.pinHash && s.pinHash !== await store.hash('iqme|' + k + '|' + a)) return M.textContent = 'El PIN de ahora no es correcto.'; }
+          else { try { await au.checkPw(PMAIL(k), PPW(k, a)); } catch { return M.textContent = 'El PIN de ahora no es correcto.'; } await au.setPw(PPW(k, n)); } }
+        else if (p.hash !== await store.hash('iqme|' + k + '|' + a)) return M.textContent = 'El PIN de ahora no es correcto.';
         p.hash = await store.hash('iqme|' + k + '|' + n); await store.setP(k, p); await saveSecret(k, p.name, n).catch(() => {}); ls.set('iqme.mypin.' + k, n);
         close(); sound('star'); toast('🔑 PIN cambiado. ¡Apréndetelo bien!');
       } catch (e) { M.textContent = 'No se ha podido guardar. Comprueba internet.'; }
@@ -727,7 +739,7 @@ async function chatPut(pair, d) { if (store.cloud) return chatRef(pair).set(d); 
 let chatUnsub = null;
 /* fotos, vídeos y audios del chat: van en documentos aparte (troceados) y se borran solos a los 5 días */
 const MEDIA_DAYS = 5, MEDIA_MS = MEDIA_DAYS * 864e5, CHUNK = 700000, VID_MAX = 20 * 1024 * 1024;
-const mediaRef = (pair, id, i) => store.db.doc(`games/CHATM-${pair}-${id}-${i}`);
+const mediaRef = (pair, id, i) => store.db.doc(`games/CHATM-${pair}_${id}_${i}`); // games/CHATM-ana__luis_<id>_<trozo>: solo lo pueden abrir esas dos personas
 const fmtMsg = t => esc(t).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/__([^_\n]+)__/g, '<u>$1</u>').replace(/~([^~\n]+)~/g, '<s>$1</s>'); // *negrita* __subrayado__ ~tachado~
 const plainMsg = m => m.kind === 'img' ? '📷 Foto' + (m.text ? ' · ' + m.text : '') : m.kind === 'vid' ? '🎬 Vídeo' + (m.text ? ' · ' + m.text : '') : m.kind === 'aud' ? '🎙️ Audio' + (m.dur ? ` (${Math.floor(m.dur / 60)}:${String(m.dur % 60).padStart(2, '0')})` : '') : (m.text || '').replace(/\*|__|~/g, '');
 function readAsDataURL(blob) { return new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(blob); }); }
@@ -1192,6 +1204,9 @@ async function building(name, isNew, work) {
 
 /* ---------- ADMINISTRACIÓN ---------- */
 const ADMIN = { k: 'elisabeth', email: 'elialtarriba@gmail.com', googles: ['elialtarriba@gmail.com', 'lisaltarriba@gmail.com'] };
+// cuenta de Firebase de cada jugador: un correo inventado (no recibe nada) y una contraseña hecha con su PIN
+const PMAIL = k => k + '@jugadores.iqme.app', PPW = (k, pin) => 'iqme-' + pin + '-' + k;
+const fbLive = () => store.where === 'firebase' && store.cloud && !!store.db?.auth?.playerIn;
 const df2 = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 async function showAdmin() {
   if (store.offline && !store.cloud) return toast('📴 La administración necesita conexión a internet');
@@ -1215,19 +1230,25 @@ async function showAdmin() {
       <div class="acts"><button class="btn sm ghost" data-a="pw">Cambiar PIN</button>${boss ? '' : `<button class="btn sm ${u.blocked ? '' : 'ghost'}" data-a="block">${u.blocked ? 'Devolver acceso' : 'Quitar acceso'}</button><button class="btn sm ghost" data-a="rep">Ver informes</button><button class="btn sm ghost" data-a="del" style="color:#a3122c">Borrar</button>`}</div></div>`; }).join('') || '<div class="empty">Aún no hay jugadores.</div>'}</div>`;
   L.onclick = async e => {
     if (e.target.closest('[data-g-in]')) { try { await store.db.auth.signIn(); if (store.db.auth.email() && !ADMIN.googles.includes(store.db.auth.email())) { toast('Esa cuenta de Google no es la de la administradora'); await store.db.auth.signOut(); } showAdmin(); } catch (err) { toast('No se pudo entrar con Google: ' + (err.code || err.message)); } return; }
-    if (e.target.closest('[data-pw-open]')) { const pw = $('#admPw').value; const p = await store.getP(ADMIN.k).catch(() => null); if (!p || p.hash2 !== await store.hash('iqme2|' + ADMIN.k + '|' + pw)) return oops('🔑', 'La contraseña no es correcta', 'Esa no es tu contraseña de administradora.', '#admPw'); state.adminPw = pw; if (store.where === 'firebase') store.db.auth?.adminPw?.(ADMIN.email, pw).catch(() => {}); showAdmin(); return; }
+    if (e.target.closest('[data-pw-open]')) { const pw = $('#admPw').value; if (fbLive()) { try { await store.db.auth.checkPw(ADMIN.email, pw); } catch { return oops('🔑', 'La contraseña no es correcta', 'Esa no es tu contraseña de administradora.', '#admPw'); } }
+      else { const p = await store.getP(ADMIN.k).catch(() => null); if (!p || p.hash2 !== await store.hash('iqme2|' + ADMIN.k + '|' + pw)) return oops('🔑', 'La contraseña no es correcta', 'Esa no es tu contraseña de administradora.', '#admPw'); } state.adminPw = pw; if (store.where === 'firebase') store.db.auth?.adminPw?.(ADMIN.email, pw).catch(() => {}); showAdmin(); return; }
     if (e.target.closest('[data-g-out]')) { await store.db.auth.signOut(); showAdmin(); return; }
     if (e.target.closest('[data-inv]')) { const w = $('#invW').value.trim().toLowerCase(); if (!w) return toast('Escribe una palabra'); try { await store.setSettings({ ...sets, inviteHash: await store.hash('iqme-inv|' + w), inviteWord: w }); toast('🎟️ Palabra secreta guardada: «' + w + '»'); showAdmin(); } catch { oops('📶', 'No se ha guardado', 'Comprueba internet. Si sigue sin guardar, revisa que has pegado las reglas nuevas de Firebase.'); } return; }
-    if (e.target.closest('[data-add]')) { const n = $('#newN').value.trim(), pw = $('#newP').value.trim(); if (!n || !pw) return toast('Pon nombre y PIN'); if (!/^\d{4}$/.test(pw)) return toast('El PIN tiene que ser de 4 números'); const k = store.key(n); if (await store.getP(k).catch(() => null)) return toast('Ya existe alguien con ese nombre'); await store.setP(k, { name: n, hash: await store.hash('iqme|' + k + '|' + pw), created: Date.now() }); await saveSecret(k, n, pw).catch(() => {}); toast(n + ' ya puede entrar'); showAdmin(); return; }
+    if (e.target.closest('[data-add]')) { const n = $('#newN').value.trim(), pw = $('#newP').value.trim(); if (!n || !pw) return toast('Pon nombre y PIN'); if (!/^\d{4}$/.test(pw)) return toast('El PIN tiene que ser de 4 números'); const k = store.key(n); if (await store.getP(k).catch(() => null)) return toast('Ya existe alguien con ese nombre');
+      if (fbLive()) { try { await waitFor(store.db.auth.createOther(PMAIL(k), PPW(k, pw)), 'Creando la cuenta…'); } catch (er) { return toast(/email-already-in-use/.test(er.code || '') ? 'Ese nombre ya tiene cuenta: que entre con su PIN y la palabra secreta' : 'No se ha podido crear la cuenta'); } }
+      await store.setP(k, { name: n, hash: await store.hash('iqme|' + k + '|' + pw), created: Date.now() }); await saveSecret(k, n, pw).catch(() => {}); toast(n + ' ya puede entrar'); showAdmin(); return; }
     const b = e.target.closest('[data-a]'); if (!b) return; const k = b.closest('[data-u]').dataset.u, u = us.find(x => x.k === k); if (!u) return;
     const docOf = x => { const { k: _, ...d } = x; return d; };
     if (b.dataset.a === 'block') { u.blocked = !u.blocked; try { await store.setP(k, docOf(u)); toast(u.blocked ? `${u.name} ya no puede entrar` : `${u.name} vuelve a tener acceso`); } catch { oops('📧', 'Falta confirmar tu correo', 'Para quitar o devolver el acceso, abre el email de confirmación que te envié a ' + ADMIN.email + ' y vuelve a entrar con tu PIN y contraseña.'); } showAdmin(); }
+    else if (b.dataset.a === 'pw' && fbLive()) { // con cuentas de Firebase, el PIN solo lo cambia cada uno (así nadie más puede entrar por él)
+      modal(`<h2>🔑 PIN de ${esc(u.name)}</h2><p>${k === ADMIN.k ? 'Tu PIN lo cambias en <b>Configuración → 🔑 Mi PIN</b>.' : `Por seguridad, cada jugador cambia su PIN él mismo, en <b>Configuración → 🔑 Mi PIN</b>.`}</p>${k !== ADMIN.k && sec[k]?.pw ? `<p>Si lo ha olvidado, su PIN es <b style="font-size:22px;letter-spacing:4px">${esc(sec[k].pw)}</b>: díselo.</p>` : ''}<div class="acts"><button class="btn" data-close>Entendido</button></div>`);
+    }
     else if (b.dataset.a === 'pw') {
       modal(`<h2>Nuevo PIN</h2><p>Para <b>${esc(u.name)}</b></p><label class="f">PIN de 4 números<input class="in pin" id="npw" inputmode="numeric" maxlength="4" value="${esc(sec[k]?.pw || '')}"></label><div class="acts"><button class="btn" id="npwOk">Guardar</button><button class="btn ghost" data-close>Cancelar</button></div>`);
       $('#npwOk').onclick = async () => { const v = $('#npw').value.trim(); if (!/^\d{4}$/.test(v)) return toast('El PIN tiene que ser de 4 números'); const d = docOf(u); d.hash = await store.hash('iqme|' + k + '|' + v); await store.setP(k, d); await saveSecret(k, u.name, v).catch(() => {}); $('#modal').classList.add('hide'); toast('PIN cambiado'); showAdmin(); };
     }
     else if (b.dataset.a === 'del') {
-      modal(`<h2>¿Borrar a ${esc(u.name)}?</h2><p>Se borran su cuenta y todos sus informes. No se puede deshacer.</p><div class="acts"><button class="btn" id="delOk" style="background:#c0392b">Sí, borrar</button><button class="btn ghost" data-close>Cancelar</button></div>`);
+      modal(`<h2>¿Borrar a ${esc(u.name)}?</h2><p>Se borran su ficha y todos sus informes. No se puede deshacer.</p>${fbLive() ? '<p class="note">Ojo: podría volver a crearse una ficha si conoce la palabra secreta. Para que no pueda entrar nunca más, mejor «Quitar acceso».</p>' : ''}<div class="acts"><button class="btn" id="delOk" style="background:#c0392b">Sí, borrar</button><button class="btn ghost" data-close>Cancelar</button></div>`);
       $('#delOk').onclick = async () => { try { await store.delP(k); toast(u.name + ' borrado'); } catch { $('#modal').classList.add('hide'); return oops('📧', 'Falta confirmar tu correo', 'Para borrar jugadores, abre el email de confirmación que te envié a ' + ADMIN.email + ' y vuelve a entrar con tu PIN y contraseña.'); } $('#modal').classList.add('hide'); showAdmin(); };
     }
     else if (b.dataset.a === 'rep') {
@@ -1248,7 +1269,7 @@ async function ensureKeys(pw, force) {
   const ns = { ...st, pubKey: b64(await crypto.subtle.exportKey('spki', kp.publicKey)), privEnc: b64(enc), privIv: b64(iv), privSalt: b64(salt) }; await store.setSettings(ns); return ns;
 }
 async function sealPin(pin) { const st = await store.getSettings().catch(() => ({})); if (!st.pubKey) return null; const key = await crypto.subtle.importKey('spki', ub64(st.pubKey), { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']); return b64(await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, key, new TextEncoder().encode(pin))); }
-async function saveSecret(k, name, pin) { if (!store.cloud) return store.setSecret(k, { name, pw: pin }); const c = await sealPin(pin).catch(() => null); if (c) return store.setSecret(k, { name, pin: c }); }
+async function saveSecret(k, name, pin) { if (!store.cloud) return store.setSecret(k, { name, pw: pin }); const c = await sealPin(pin).catch(() => null), ph = k === ADMIN.k ? { pinHash: await store.hash('iqme|' + k + '|' + pin) } : {}; if (c || ph.pinHash) return store.setSecret(k, { name, ...(c ? { pin: c } : {}), ...ph }); }
 async function adminKey(pw, st) { const raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64(st.privIv) }, await pwKey(pw, ub64(st.privSalt)), ub64(st.privEnc)); return crypto.subtle.importKey('pkcs8', raw, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']); }
 async function openPin(key, c) { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, key, ub64(c))); }
 
@@ -1279,10 +1300,51 @@ $('#lrescue').onclick = () => {
     };
   };
 };
+async function loginCloud(name, k, pin, inv, h) {
+  const au = store.db.auth, admin = k === ADMIN.k;
+  if (!/^\d{4}$/.test(pin)) { $('#lfirst').classList.remove('hide'); return oops('🔢', 'El PIN tiene que ser de 4 números', 'El PIN son 4 números, por ejemplo 2580.', '#lpass'); }
+  let pw2 = '';
+  if (admin) { // la administradora entra además con su contraseña (mínimo 9 caracteres)
+    const L = $('#lpw2L'); pw2 = $('#lpw2').value;
+    if (L.classList.contains('hide') || !pw2) { L.classList.remove('hide'); $('#lpw2H').textContent = 'Escribe tu contraseña de administradora (la primera vez, invéntate una de mínimo 9 caracteres y guárdala bien).'; $('#lpw2').focus(); $('#lmsg').textContent = 'Ahora tu contraseña de administradora.'; return; }
+    if (pw2.length < 9) return oops('🔑', 'Contraseña demasiado corta', 'La contraseña de administradora tiene que tener al menos 9 caracteres.', '#lpw2');
+  }
+  const email = admin ? ADMIN.email : PMAIL(k), pw = admin ? pw2 : PPW(k, pin);
+  let isNew = false;
+  try { await waitFor(au.playerIn(email, pw), 'Comprobando que eres tú…'); }
+  catch (e) { const c = e.code || '';
+    if (/too-many-requests/.test(c)) return oops('⏳', 'Demasiados intentos', 'Has probado muchas veces seguidas. Por seguridad, espera unos minutos y vuelve a intentarlo.');
+    if (/network/.test(c)) return oops('📶', 'Sin conexión', 'No hay internet ahora mismo. Prueba otra vez en un momento.');
+    if (!/invalid-credential|user-not-found|wrong-password|invalid-login/.test(c)) throw e;
+    try { await waitFor(au.playerNew(email, pw), 'Comprobando…'); isNew = true; } // no existe: es alguien nuevo
+    catch (e2) { if (/email-already-in-use/.test(e2.code || '')) return admin ? oops('🔑', 'La contraseña no es correcta', 'La contraseña de administradora no es esa. Fíjate en mayúsculas y minúsculas. Si la has olvidado, usa «🛟 Recuperar el acceso».', '#lpw2') : oops('🔢', 'El PIN no es correcto', 'Ese PIN no es el de ' + esc(name) + '. Revisa los 4 números y prueba otra vez.', '#lpass'); throw e2; }
+  }
+  let p = await store.getP(k).catch(() => null);
+  if (admin) { // su PIN se comprueba con la huella que solo ella puede leer
+    const s = await store.getSecret(k).catch(() => null);
+    if (s?.pinHash && s.pinHash !== h) { await au.signOut(); return oops('🔢', 'El PIN no es correcto', 'La contraseña está bien, pero el PIN no. Revisa los 4 números.', '#lpass'); }
+    state.adminPw = pw2;
+    au.adminPw(ADMIN.email, pw2).then(r => { if (r === 'sent') setTimeout(() => modal(`<div style="text-align:center"><div style="font-size:44px">📧</div><h2>Mira tu correo</h2><p>Te he enviado un email a <b>${ADMIN.email}</b>. Ábrelo y pulsa el enlace <b>una sola vez</b> para confirmar que eres tú.</p><p class="note">Hasta que lo confirmes, juegas como cualquier jugadora; después se activa todo lo de Administración (vuelve a entrar).</p><div class="acts"><button class="btn" data-close>Entendido</button></div></div>`), 1500); }).catch(() => {});
+  }
+  if (p && p.blocked && !admin) { await au.signOut(); return oops('⏸️', 'Acceso pausado', 'Tu acceso a IQMe está pausado. Habla con la administradora.'); }
+  if (!p) { // ficha nueva: hace falta la palabra secreta (la comprueba Firebase, no el móvil)
+    if (!admin && !inv) { if (isNew) await au.dropMe(); else await au.signOut(); $('#linvL').classList.remove('hide'); $('#lfirst').classList.remove('hide'); $('#linv').focus(); $('#lmsg').textContent = '¡Eres nueva/o! Escribe la palabra secreta que te ha dado la administradora.'; return; }
+    const d = { name, created: Date.now(), lastSeen: Date.now(), ...(admin ? { email: ADMIN.email } : { inv: await store.hash('iqme-inv|' + inv.toLowerCase()) }) };
+    try { await store.db.doc('players/' + k).set(d); }
+    catch { if (isNew) await au.dropMe(); else await au.signOut(); return oops('🤫', 'La palabra secreta no es correcta', 'Esa no es la palabra secreta de IQMe (o la administradora todavía no ha puesto ninguna). Pregúntasela.', '#linv'); }
+    p = d; isNew = true;
+  }
+  p = { ...p, hash: h, lastSeen: Date.now() }; delete p.inv;
+  $('#linvL').classList.add('hide'); $('#lfirst').classList.add('hide'); $('#linv').value = ''; $('#lpw2L').classList.add('hide'); $('#lpw2').value = ''; $('#lmsg').textContent = '';
+  state.me = { name: p.name, k, admin }; ls.set('iqme.last', { name: p.name, k }); ls.set('iqme.mypin.' + k, pin); active();
+  await building(p.name, isNew, async () => { await store.setP(k, p).catch(() => {}); if (admin && state.adminPw) await ensureKeys(state.adminPw).catch(() => {}); await saveSecret(k, p.name, pin).catch(() => {}); await loadTheme(); });
+  sound('win'); goHome(); if (isNew) toast(admin ? '👑 ¡Bienvenida, administradora!' : '¡Ya está! Bienvenida/o a IQMe, ' + p.name);
+}
 $('#lform').addEventListener('submit', async e => {
   e.preventDefault(); const name = $('#lname').value.trim(), pass = $('#lpass').value, inv = $('#linv').value.trim();
   if (!name || !pass) return; $('#lmsg').textContent = 'Un momento…';
   const k = store.key(name), h = await store.hash('iqme|' + k + '|' + pass);
+  if (fbLive()) { try { return await loginCloud(name, k, pass, inv, h); } catch (err) { try { await store.db.auth.signOut(); } catch {} return oops('📶', 'No he podido entrar', 'Algo ha fallado al conectar (' + esc(err.message || err.code || 'error') + '). Comprueba internet y prueba otra vez.'); } }
   try {
     let p = await waitFor(store.getP(k), 'Se está cargando tu usuario…');
     if (p && p.hash !== h) return oops('🔢', 'El PIN no es correcto', 'Ese PIN no es el de ' + esc(name) + '. Revisa los 4 números y prueba otra vez.', '#lpass');
@@ -1349,7 +1411,7 @@ $('#grep').onclick = () => state.report && showReport(state.report);
 $('#snd').onclick = () => { state.sound = !state.sound; ls.set('iqme.sound', state.sound); $('#snd').classList.toggle('on', state.sound); sound('tap'); };
 const DOS_DIAS = 2 * 24 * 3600 * 1000; // sin jugar 2 días seguidos: se cierra la sesión sola
 const active = () => ls.set('iqme.act', Date.now());
-function logout() { timerCancel(); ls.set('iqme.last', null); state.me = null; $('#lpass').value = ''; $('#lpw2L').classList.add('hide'); $('#lpw2').value = ''; show('login'); }
+function logout() { timerCancel(); ls.set('iqme.last', null); state.me = null; try { store.db?.auth?.signOut?.(); } catch {} $('#lpass').value = ''; $('#lpw2L').classList.add('hide'); $('#lpw2').value = ''; show('login'); }
 $('#logout').onclick = logout;
 $('#outB').onclick = () => { modal(`<div style="text-align:center"><div style="font-size:42px">👋</div><h2>¿Cerrar sesión?</h2><p class="note">Para volver a entrar necesitarás tu PIN${state.me?.admin ? ' y tu contraseña' : ''}.</p><div class="acts"><button class="btn" data-close id="outY">Sí, salir</button><button class="btn ghost" data-close>Cancelar</button></div></div>`); $('#outY').onclick = logout; };
 
@@ -1384,6 +1446,7 @@ if ('serviceWorker' in navigator && /github\.io$|^localhost$|^127\./.test(locati
   offBadge();
   const idle = Date.now() - ls.get('iqme.act', Date.now());
   if (last && idle > DOS_DIAS) { ls.set('iqme.last', null); $('#lmsg').textContent = 'Han pasado 2 días sin jugar: vuelve a entrar con tu PIN.'; }
+  else if (last && fbLive() && !(store.db.auth.email() === (last.k === ADMIN.k ? ADMIN.email : PMAIL(last.k)) || (last.k === ADMIN.k && ADMIN.googles.includes(store.db.auth.email())))) { $('#lmsg').textContent = 'Por seguridad, vuelve a entrar con tu PIN.'; }
   else if (last) { const p = (await within(store.getP(last.k), 4000, null)) || ls.get('iqme.p.' + last.k, null); if (p && !p.blocked) { state.me = { ...last, admin: last.k === ADMIN.k }; p.lastSeen = Date.now(); store.setP(last.k, p).catch(() => {}); await loadTheme(); return goHome(); } }
   show('login');
 })();

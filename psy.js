@@ -296,9 +296,17 @@ function sopa(r, name) {
 
 function caras(r, name) {
   const ideal = Math.max(1, Math.ceil(Math.log2(r.faces || 20)));
-  const chips = [r.level, `${r.qs} pregunta${r.qs === 1 ? '' : 's'}`, `${r.faces} caras`]; if (r.wrong) chips.push(`${r.wrong} fallo${r.wrong > 1 ? 's' : ''}`); if (r.pts) chips.push(`${r.pts} puntos`); if (r.opponent) chips.push(`${r.opponent}: ${r.rqs} preguntas`);
+  const chips = [r.level, `${r.qs} pregunta${r.qs === 1 ? '' : 's'}`, `${r.faces} caras`]; if (r.wrong) chips.push(`${r.wrong} fallo${r.wrong > 1 ? 's' : ''}`); if (r.pts) chips.push(`${r.pts} puntos`); if (r.opponent) chips.push(`${r.opponent}: ${r.rqs} preguntas`); if (r.hints) chips.push(`${r.hints} pista${r.hints > 1 ? 's' : ''}`);
   let verdict, text, smile;
-  if (r.outcome === 'win') {
+  if (r.outcome === 'giveup') {
+    verdict = pick(['Bandera blanca', 'Hoy se escondió bien']);
+    text = `${name}, te has rendido después de ${r.qs} pregunta${r.qs === 1 ? '' : 's'}${r.wrong ? ` y ${r.wrong} fallo${r.wrong > 1 ? 's' : ''}` : ''}. Mirar cuál era también enseña: compara esa cara con las que dejaste sin tachar y verás qué detalle se te escapó. Lo que no gusta oír: muchas veces nos rendimos justo cuando quedaban dos o tres caras.`;
+    smile = pick(['Lo bueno: saber parar y aprender de la solución es de personas listas. 🧠', 'Lo bueno: ahora ya conoces una cara más de memoria. 😉']);
+  } else if (r.outcome === 'win' && r.rgu) {
+    verdict = pick(['Victoria por abandono', 'Tu rival levantó la bandera']);
+    text = `${name}, ${r.opponent} se ha rendido y has ganado. Llevabas ${r.qs} pregunta${r.qs === 1 ? '' : 's'}. Este juego entrena la observación de detalles y el razonamiento por hipótesis.`;
+    smile = pick(['Lo bueno: una victoria es una victoria. 🏆', 'Lo bueno: tu cara secreta resistió hasta el final. 🤫']);
+  } else if (r.outcome === 'win') {
     const top = r.qs <= ideal + 1 && !r.wrong;
     verdict = top ? pick(['Ojo de detective', 'Preguntas de experta', 'Mente de investigadora']) : pick(['La encontraste', 'Caso resuelto']);
     text = `${name}, ${r.opponent ? `has adivinado la cara de ${r.opponent} antes que nadie` : 'has encontrado la cara escondida'} con ${r.qs} pregunta${r.qs === 1 ? '' : 's'}${r.wrong ? ` y ${r.wrong} fallo${r.wrong > 1 ? 's' : ''}` : ' y sin fallar'}. Con ${r.faces} caras, una mente perfectamente lógica lo lograría en unas ${ideal} preguntas: las mejores son las que parten el grupo por la mitad. Este juego entrena la observación de detalles, la categorización y el razonamiento por hipótesis. ${r.record ? '¡Y es tu récord! ' : ''}Lo que no gusta oír: ${top ? 'hoy has preguntado con mucha cabeza; el reto ahora es hacerlo igual de bien en Difícil.' : 'algunas preguntas descartaban muy pocas caras. Antes de preguntar, cuenta a ojo cuántas dirían «sí»: si son la mitad, ¡pregunta ganadora!'}`;
@@ -560,7 +568,7 @@ const n0 = v => Math.round(+v || 0);
 const pl = (n, a, b) => `${n} ${n === 1 ? a : (b || a + 's')}`;
 // en qué franja ha ido la partida: top (muy bien) · mid (normal) · low (regular)
 const BAND = {
-  busca3: r => { const e = r.trios / Math.max(1, r.trios + r.fails); return e >= .5 ? 'top' : e < .25 ? 'low' : 'mid'; },
+  busca3: r => { if (r.opponent) return r.outcome === 'win' ? 'top' : r.outcome === 'lose' ? 'low' : 'mid'; const e = r.trios / Math.max(1, r.trios + r.fails); return e >= .5 ? 'top' : e < .25 ? 'low' : 'mid'; },
   pelotas: r => { const m = r.moves / Math.max(1, r.kinds); return m <= 6 && r.bad <= 2 ? 'top' : m > 10 || r.bad > 8 ? 'low' : 'mid'; },
   park: r => r.stars >= 3 ? 'top' : r.stars <= 1 ? 'low' : 'mid',
   c4: r => r.outcome === 'win' ? (r.missedBlocks ? 'mid' : 'top') : r.outcome === 'draw' ? 'mid' : 'low',
@@ -757,6 +765,13 @@ function busca3(r, name) {
   const lvl = { facil: 'Fácil', medio: 'Intermedio', dificil: 'Difícil' }[r.level] || r.level, e = r.trios / Math.max(1, r.trios + r.fails); // tríos por intento
   const chips = [`${r.score} puntos`, lvl, `${r.trios} tríos`, `${pl(r.fails, 'fallo')}`, `Tiempo: ${mmss(r.secs)}`]; if (r.traps) chips.push(`💣 ${r.traps}`); if (r.helps) chips.push(`💡 ${r.helps}`);
   let verdict, text, smile;
+  if (r.opponent) { // online, a la vez en el mismo tablero
+    chips.splice(3, 1, `${r.opponent}: ${r.score2}`); if (r.lazy) chips.push(`😴 ${r.lazy}`);
+    if (r.outcome === 'win') { verdict = pick(['Reina de los tríos', 'Ojo rápido y memoria fina']); text = `${name}, has ganado a ${r.opponent} por ${r.score} a ${r.score2}, con ${pl(r.trios, 'trío')}. Jugar a la vez en el mismo tablero obliga a recordar también lo que abre la otra persona: atención compartida y memoria de trabajo a pleno rendimiento.${r.lazy ? ` Eso sí: ${pl(r.lazy, 'vez', 'veces')} te quedaste mirando sin pulsar.` : ''} Lo que no gusta oír: a veces aprovechas las casillas que abre la otra… y eso también es inteligencia. 😉`; smile = pick(['Lo bueno: has ganado usando tu memoria y la de tu rival. 🧠🧠', 'Lo bueno: ¡la revancha está a un toque! 🏆']); }
+    else if (r.outcome === 'draw') { verdict = 'Empate de memorias'; text = `${r.score} a ${r.score2}: empate con ${r.opponent}.`; smile = 'Lo bueno: nadie se va a casa enfadada. 🤝'; }
+    else { verdict = pick(['Hoy ganaba la otra memoria', 'Te faltó un trío']); text = `Esta vez ${r.opponent} ha hecho más puntos (${r.score2} a ${r.score}). Truco: fíjate en los números que abre la otra persona; son pistas gratis para ti.${r.lazy ? ` Y recuerda pulsar tú también: ${pl(r.lazy, 'vez', 'veces')} te quitaron puntos por no pulsar.` : ''}`; smile = pick(['Lo bueno: perder a esto también entrena la memoria. 💪', 'Lo bueno: la próxima vez ya sabes por dónde empezar. 🔎']); }
+    return { title: 'BusCa3', verdict, text, smile, chips };
+  }
   if (e >= .5) {
     verdict = pick(['Memoria de lince', 'Ojo de halcón para los números', 'Archivadora profesional']);
     text = `${name}, has encontrado los ${r.trios} tríos en ${mmss(r.secs)} con solo ${pl(r.fails, 'fallo')}. Buscar tres iguales es más difícil que buscar parejas: hay que sostener en la cabeza dónde estaba cada número mientras sigues abriendo casillas. Eso es memoria de trabajo visoespacial en plena forma.${r.record ? ' ¡Y es tu récord!' : ''} Lo que no gusta oír: cuando vas tan bien, a veces abres deprisa y te saltas lo que ya habías visto.`;

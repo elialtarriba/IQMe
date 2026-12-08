@@ -65,18 +65,18 @@ export function mount(root, api) {
   .cpause{position:absolute;inset:0;display:grid;place-items:center;background:#0009;color:#fff;font:900 28px var(--fh);text-align:center;z-index:3}.cpause small{display:block;font:700 15px var(--fb);opacity:.85;margin-top:6px}
   .cpads{width:100%;display:flex;justify-content:space-around;align-items:center;gap:8px;padding:10px 10px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#34324a,#1f1d2e);border-top:3px solid #4a4766;position:relative;touch-action:none}
   .cpads::before{content:"IQMe ARCADE";position:absolute;left:50%;top:3px;transform:translateX(-50%);font:900 10px var(--fb);letter-spacing:3px;color:#8d88b8}
-  .dpad{display:grid;grid-template-columns:repeat(3,var(--s));grid-template-rows:repeat(3,var(--s));gap:4px;--s:58px}
+  .dpad{display:grid;grid-template-columns:repeat(3,var(--s));grid-template-rows:repeat(3,var(--s));gap:6px;--s:80px}
   .dpad .tag{grid-column:1;grid-row:1;align-self:center;justify-self:center;font:900 12px var(--fb);color:var(--pc)}
   .dpad [data-k=u]{grid-column:2;grid-row:1}.dpad [data-k=l]{grid-column:1;grid-row:2}.dpad [data-k=r]{grid-column:3;grid-row:2}.dpad [data-k=d]{grid-column:2;grid-row:3}
   .dpad .hub{grid-column:2;grid-row:2;border-radius:14px;background:radial-gradient(circle,#111 30%,#2a2838 75%);box-shadow:inset 0 3px 6px #000}
-  .duo .dpad{--s:44px}
-  .ab{--d:8px;width:100%;height:100%;border-radius:15px;border:0;padding:0;display:grid;place-items:center;position:relative;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;
+  .duo .dpad{--s:56px}
+  .ab{--d:12px;width:100%;height:100%;border-radius:15px;border:0;padding:0;display:grid;place-items:center;position:relative;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;
     background:linear-gradient(160deg,#ffffff55 0 12%,#fff0 40%),linear-gradient(var(--c1),var(--c2));
-    box-shadow:inset 0 2px 0 #ffffff99,inset 0 -3px 0 #0003,0 var(--d) 0 var(--c3),0 calc(var(--d) + 3px) 10px #000c;transform:translateY(calc(var(--d) * -1));transition:transform .045s,box-shadow .045s}
-  .ab svg{width:48%;height:48%;filter:drop-shadow(0 2px 0 #0005)}
-  .ab.on{transform:translateY(-1px);box-shadow:inset 0 3px 7px #0006,0 1px 0 var(--c3),0 2px 3px #000a;filter:brightness(.92)}
+    box-shadow:inset 0 2px 0 #ffffff99,inset 0 -3px 0 #0003,0 var(--d) 0 var(--c3),0 calc(var(--d) + 3px) 10px #000c;transform:translateY(calc(var(--d) * -1));transition:transform .05s ease-out,box-shadow .05s ease-out,filter .05s}
+  .ab svg{width:52%;height:52%;filter:drop-shadow(0 2px 0 #0005)}
+  .ab.on{transform:translateY(1px);box-shadow:inset 0 4px 10px #0007,inset 0 -1px 0 #fff3,0 0 0 var(--c3),0 1px 2px #000a;filter:brightness(.86)}
   .ab.blue{--c1:#63b0ff;--c2:#2163c4;--c3:#123a78}.ab.pink{--c1:#ff95ba;--c2:#d63d76;--c3:#851d44}
-  .duo .ab{--d:6px;border-radius:12px}
+  .duo .ab{--d:9px;border-radius:13px}
   .cend{position:absolute;inset:0;z-index:20;display:grid;place-items:center;padding:14px;background:#0b0f22cc;animation:ccIn .35s ease-out;overflow:auto}@keyframes ccIn{from{opacity:0}}
   .cendc{width:min(400px,100%);background:var(--card);color:var(--ink);border:3px solid var(--line);border-radius:26px;padding:14px 16px 16px;box-shadow:0 20px 60px #000a;text-align:center;animation:ccPop2 .45s cubic-bezier(.3,1.5,.5,1)}@keyframes ccPop2{from{transform:scale(.7)}}
   .cendc .mfin{display:inline-block;background:#18204a;color:#ffe14a;font:900 14px 'Courier New',monospace;letter-spacing:2px;padding:5px 14px;border-radius:10px}
@@ -153,6 +153,10 @@ export function mount(root, api) {
       if (e.x < -.5) e.x += W; else if (e.x > W - .5) e.x -= W;
     }
   }
+  // giro con margen: si pulsas un poco antes o un poco tarde, gira en esa esquina (no en la siguiente)
+  const tryTurn = p => { if (!p.want || p.want === p.dir || p.want === OPP[p.dir]) return; const cx = Math.round(p.x), cy = Math.round(p.y);
+    if (Math.abs(p.x - cx) + Math.abs(p.y - cy) > .45) return; const d = DIRS[p.want]; if (wall(cx + d[0], cy + d[1])) return; p.x = cx; p.y = cy; p.dir = p.want; };
+  const setWant = (p, d, hold) => { if (!p || !G) return; p.want = d; p.wantT = hold ? Infinity : G.t + .6; if (d === OPP[p.dir]) p.dir = d; else tryTurn(p); };
   const choosePlayer = p => { const cx = Math.round(p.x), cy = Math.round(p.y); if (p.want && !wall(cx + DIRS[p.want][0], cy + DIRS[p.want][1])) p.dir = p.want; else if (p.dir && wall(cx + DIRS[p.dir][0], cy + DIRS[p.dir][1])) { /* se para */ } };
   const near = (c) => { const al = G.P.filter(p => !p.out && !p.dead); if (!al.length) return null; return al.reduce((a, b) => Math.hypot(a.x - c.x, a.y - c.y) < Math.hypot(b.x - c.x, b.y - c.y) ? a : b); };
   function catTarget(c) {
@@ -184,7 +188,8 @@ export function mount(root, api) {
       if (p.out) { if (p.dead) p.dead = Math.max(0, p.dead - dt); continue; }
       if (p.dead) { p.dead -= dt; if (p.dead <= 0) { p.dead = 0; if (p.lives > 0) Object.assign(p, { x: G.P.length > 1 ? (p.i ? 11 : 7) : 9, y: 15, dir: 'l', want: 'l', safe: 2 }); } continue; }
       p.safe = Math.max(0, (p.safe || 0) - dt);
-      step(p, speedP() * (G.fright > 0 ? 1.08 : 1), dt, choosePlayer, false); p.mouth += dt * (p.moving !== false ? 14 : 0);
+      if (p.want !== p.dir && (p.wantT ?? Infinity) < G.t) p.want = p.dir; // orden vieja: se olvida para no girar en otra salida
+      tryTurn(p); step(p, speedP() * (G.fright > 0 ? 1.08 : 1), dt, choosePlayer, false); p.mouth += dt * (p.moving !== false ? 14 : 0);
       const k = Math.round(p.y) * W + Math.round(p.x);
       if (G.seeds.delete(k)) { add(p, 10); sfx.pip(); p.eaten++; }
       if (G.power.delete(k)) { add(p, 50); sfx.power(); G.fright = frightT(); G.combo = 0; G.cats.forEach(c => { if (!c.eyes && c.mode !== 'home') { c.scared = 1; c.dir = OPP[c.dir] || c.dir; } }); }
@@ -296,19 +301,19 @@ export function mount(root, api) {
   function pause(on) { if (!G || G.over) return; G.paused = on; box.querySelector('.cpause')?.remove(); if (on) { const d = document.createElement('div'); d.className = 'cpause'; d.innerHTML = '<div>⏸ Pausa<small>Toca para seguir</small></div>'; d.onclick = () => pause(false); box.querySelector('#ccS').appendChild(d); } }
 
   /* ---------- controles: flechas de recreativa, deslizar y teclado ---------- */
-  const press = (el, on) => { el.classList.toggle('on', on); const p = G?.P[+el.dataset.p]; if (on) { A(); sfx.down(); if (p) p.want = el.dataset.k; try { navigator.vibrate && navigator.vibrate(8); } catch {} } else sfx.up(); };
+  const press = (el, on) => { el.classList.toggle('on', on); const p = G?.P[+el.dataset.p]; if (on) { A(); sfx.down(); setWant(p, el.dataset.k, true); try { navigator.vibrate && navigator.vibrate(15); } catch {} } else { sfx.up(); if (p && G && p.want === el.dataset.k) p.wantT = G.t + .35; } };
   box.addEventListener('pointerdown', e => { const b = e.target.closest('.ab'); if (b) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} press(b, true); return; }
     if (e.target.closest('#ccS') && G) { SW.set(e.pointerId, { x: e.clientX, y: e.clientY }); } });
   const SW = new Map();
   box.addEventListener('pointermove', e => { const s = SW.get(e.pointerId); if (!s || !G) return; const dx = e.clientX - s.x, dy = e.clientY - s.y; if (Math.hypot(dx, dy) < 22) return;
     const d = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u');
     let p = G.P[0]; if (G.P.length > 1) { const r = box.querySelector('#ccC').getBoundingClientRect(); p = G.P[s.x < r.left + r.width / 2 ? 0 : 1]; } // a dos: cada uno desliza en su mitad
-    p.want = d; s.x = e.clientX; s.y = e.clientY; });
+    setWant(p, d, false); s.x = e.clientX; s.y = e.clientY; });
   const rel = e => { SW.delete(e.pointerId); const b = e.target.closest?.('.ab'); if (b && b.classList.contains('on')) press(b, false); };
   box.addEventListener('pointerup', rel); box.addEventListener('pointercancel', rel); box.addEventListener('lostpointercapture', rel);
   box.addEventListener('contextmenu', e => e.preventDefault());
   const KEYS = { ArrowUp: [0, 'u'], ArrowDown: [0, 'd'], ArrowLeft: [0, 'l'], ArrowRight: [0, 'r'], w: [1, 'u'], s: [1, 'd'], a: [1, 'l'], d: [1, 'r'], W: [1, 'u'], S: [1, 'd'], A: [1, 'l'], D: [1, 'r'] };
-  const kd = e => { const m = KEYS[e.key]; if (!m || !G) return; e.preventDefault(); const p = G.P[G.P.length > 1 ? m[0] : 0]; if (p) p.want = m[1]; }; addEventListener('keydown', kd);
+  const kd = e => { const m = KEYS[e.key]; if (!m || !G) return; e.preventDefault(); const p = G.P[G.P.length > 1 ? m[0] : 0]; setWant(p, m[1], false); }; addEventListener('keydown', kd);
   box.addEventListener('click', e => {
     const t = e.target.closest('[data-mode],[data-go],[data-a]'); if (!t) return;
     const p2 = box.querySelector('#ccP2'); if (p2) sel.p2 = p2.value.trim().slice(0, 14) || 'Jugador 2';
